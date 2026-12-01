@@ -6,46 +6,110 @@
 
 <title>Catálogo Bárbara Emily</title>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@600;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+
 <style>
-
-body{
-font-family:Arial;
-margin:0;
-background:#f3f3f3;
+:root{
+  --bg:#fffaf7;--cream:#f6eae6;--deep:#800000;--muted:#e9d9d7;
+  --text:#2b2b2b;--accent:#9a1c1c;--soft:#594a49;
 }
-
-
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  font-family:Inter,system-ui,Arial,sans-serif;
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.5;
+}
+button{font-family:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 
 /* HEADER */
-
 header{
-background:linear-gradient(45deg,#8b0000);
-color:white;
-display:flex;
-align-items:center;
-justify-content:space-between;
-padding:12px 15px;
-box-shadow:0 3px 10px rgba(0,0,0,0.2);
+  background:var(--bg);
+  color:var(--deep);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:14px 20px;
+  border-bottom:1px solid var(--muted);
+}
+.logoArea{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:50%;object-fit:cover}
+.titulo{
+  font-family:'Playfair Display',serif;
+  font-size:clamp(16px,4.2vw,22px);
+  font-weight:700;
+  letter-spacing:.04em;
 }
 
-.logoArea{
-display:flex;
-align-items:center;
-gap:10px;
+/* HERO */
+.hero{
+  max-width:1100px;
+  margin:20px auto 8px;
+  padding:0 20px;
+}
+.hero-card{
+  display:grid;
+  grid-template-columns:1fr 42%;
+  min-height:250px;
+  border-radius:12px;
+  overflow:hidden;
+  background:linear-gradient(180deg,rgba(128,0,0,1),rgba(128,0,0,.88));
+  color:#fff;
+}
+.hero.sem-foto .hero-card{grid-template-columns:1fr}
+.hero.sem-foto .hero-right{display:none}
+.hero-left{
+  padding:36px;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+}
+.hero-brand{
+  font-family:'Playfair Display',serif;
+  font-size:clamp(30px,6vw,44px);
+  line-height:1.1;
+  margin:0;
+}
+.hero-tag{font-size:17px;margin:10px 0 20px}
+.hero-cta{
+  display:inline-block;
+  background:#fff;
+  color:var(--deep);
+  padding:10px 20px;
+  border-radius:999px;
+  text-decoration:none;
+  font-weight:600;
+}
+.hero-cta:hover{background:var(--cream)}
+.hero-right{position:relative;min-height:250px}
+.hero-image{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+  /* a imagem "derrete" no vinho do banner */
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 40%);
+  mask-image:linear-gradient(to right,transparent 0,#000 40%);
+}
+/* imagem inteira (arte da promoção com texto): sem desbotar as bordas */
+.hero.img-inteira .hero-image{
+  inset:12px;
+  width:calc(100% - 24px);
+  height:calc(100% - 24px);
+  object-fit:contain;
+  -webkit-mask-image:none;
+  mask-image:none;
 }
 
-.logo{
-width:40px;
-height:40px;
-border-radius:50%;
-}
-
-.stock{
-font-size:14px;
-line-height:1.5;
-margin-top:5px;
-}
-
+/* AVISO */
 #bannerAviso{
   display:none;
   width:100%;
@@ -54,246 +118,289 @@ margin-top:5px;
   font-weight:bold;
   box-sizing:border-box;
 }
+@keyframes piscarBanner{0%{opacity:1}50%{opacity:.8}100%{opacity:1}}
+@keyframes pulsarTexto{0%{transform:scale(1)}50%{transform:scale(1.05)}100%{transform:scale(1)}}
+.bannerTextoPulsando{display:inline-block;animation:pulsarTexto 1.2s infinite}
 
-@keyframes piscarBanner{
-  0%{opacity:1;}
-  50%{opacity:.8;}
-  100%{opacity:1;}
+/* GALERIA DE FOTOS NO CARTÃO */
+.miniaturas{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+.card .mini{
+  width:44px;
+  height:44px;
+  padding:2px;
+  border:2px solid transparent;
+  border-radius:8px;
+  background:#fff;
+  cursor:pointer;
+}
+.card .mini.ativa{border-color:var(--deep)}
+.card .mini img{width:100%;height:100%;object-fit:contain;border-radius:4px;display:block}
+.card .setaFoto{
+  position:absolute;
+  top:50%;
+  transform:translateY(-50%);
+  width:30px;
+  height:30px;
+  border:none;
+  border-radius:50%;
+  background:rgba(255,255,255,.88);
+  color:var(--deep);
+  font-size:20px;
+  line-height:1;
+  cursor:pointer;
+  z-index:4;
+  box-shadow:0 1px 4px rgba(0,0,0,.25);
+}
+.card .setaFoto.esq{left:6px}
+.card .setaFoto.dir{right:6px}
+
+/* TARJA DE OFERTA */
+.imgBox{position:relative;overflow:hidden;border-radius:8px}
+.fitaOferta{
+  position:absolute;
+  top:0;
+  left:0;
+  width:112px;
+  height:112px;
+  overflow:hidden;
+  pointer-events:none;
+  z-index:3;
+}
+.fitaOferta span{
+  position:absolute;
+  top:24px;
+  left:-36px;
+  width:160px;
+  transform:rotate(-45deg);
+  background:#800000;
+  color:#fff;
+  font-size:11px;
+  font-weight:700;
+  text-align:center;
+  padding:5px 0;
+  box-shadow:0 2px 5px rgba(0,0,0,.3);
 }
 
-@keyframes pulsarTexto {
-  0% {
-    transform: scale(1);
-  }
+/* PRODUTOS EM DESTAQUE */
+.destaques{max-width:1100px;margin:0 auto;padding:20px 20px 0}
+.destaques[hidden]{display:none}
+.destaques h2{
+  font-family:'Playfair Display',serif;
+  font-size:clamp(20px,4.5vw,26px);
+  color:var(--deep);
+  margin:0 0 4px;
+}
+.destaques .grid{padding:12px 0 8px;margin:0;max-width:none}
+.card.realce{outline:3px solid var(--accent);outline-offset:2px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
 
-  50% {
-    transform: scale(1.05);
-  }
-
-  100% {
-    transform: scale(1);
-  }
+/* BUSCA E FILTROS */
+.catalogoTopo{max-width:1100px;margin:0 auto;padding:16px 20px 0}
+#buscaCliente{
+  width:100%;
+  padding:12px 16px;
+  border:1px solid var(--muted);
+  border-radius:999px;
+  background:#fff;
+  font-size:15px;
+  margin-bottom:12px;
 }
 
-.bannerTextoPulsando {
-  display: inline-block;
-  animation: pulsarTexto 1.2s infinite;
-}
-
+/* CARRINHO (botão flutuante) */
 .cartBtn{
-position:fixed;
-top:18px;
-right:18px;
-width:45px;
-height:45px;
-border:none;
-border-radius:50%;
-background:#fff;
-box-shadow:0 4px 12px rgba(0,0,0,0.25);
-cursor:pointer;
-z-index:999;
-display:flex;
-align-items:center;
-justify-content:center;
-font-size:26px;
-transition:0.2s;
+  position:fixed;
+  top:14px;
+  right:16px;
+  width:46px;
+  height:46px;
+  border:none;
+  border-radius:50%;
+  background:var(--deep);
+  color:#fff;
+  box-shadow:0 4px 12px rgba(0,0,0,.25);
+  cursor:pointer;
+  z-index:1001;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:22px;
+  transition:transform .2s;
 }
-
-.cartBtn:hover{
-transform:scale(1.05);
-}
-
+.cartBtn:hover{transform:scale(1.05)}
 #cartBadge{
-position:absolute;
-top:-6px;
-right:-4px;
-background:#000;
-color:#fff;
-font-size:12px;
-font-weight:bold;
-width:22px;
-height:22px;
-border-radius:50%;
-display:flex;
-align-items:center;
-justify-content:center;
+  position:absolute;
+  top:-6px;
+  right:-4px;
+  background:#fff;
+  color:var(--deep);
+  border:2px solid var(--deep);
+  font-size:12px;
+  font-weight:bold;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
 }
 
 /* PRODUTOS */
-
 .grid{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-gap:15px;
-padding:15px;
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(230px,1fr));
+  gap:20px;
+  max-width:1100px;
+  margin:0 auto;
+  padding:16px 20px 32px;
 }
-
 .card{
-background:white;
-border-radius:12px;
-padding:10px;
-box-shadow:0 4px 10px rgba(0,0,0,0.15);
-transition:0.2s;
+  background:var(--cream);
+  border-radius:12px;
+  padding:16px;
+  text-align:center;
+  display:flex;
+  flex-direction:column;
 }
-
-.card:hover{
-transform:scale(1.02);
-}
-
 .card img{
-width:100%;
-height:150px;
-object-fit:contain;
-background:#fff;
+  width:100%;
+  height:180px;
+  object-fit:contain;
+  background:#fff;
+  border-radius:8px;
 }
-
-.price{
-font-weight:bold;
-color:#8b0000;
-font-size:18px;
-margin-top:5px;
+.card h3{
+  font-family:Poppins,Inter,system-ui,sans-serif;
+  font-weight:600;
+  font-size:16px;
+  line-height:1.35;
+  margin:14px 0 4px;
 }
-
-.stock{
-font-size:13px;
-margin-top:3px;
-}
-
+.card select{margin-top:8px}
+.price{font-weight:700;color:var(--deep);font-size:18px;margin-top:6px}
+.stock{font-size:13px;margin-top:4px;color:var(--soft)}
 .btn{
-margin-top:8px;
-width:100%;
-padding:10px;
-background:black;
-color:white;
-border:none;
-border-radius:8px;
-cursor:pointer;
-transition:0.2s;
+  margin-top:auto;
+  width:100%;
+  padding:11px;
+  background:var(--deep);
+  color:#fff;
+  border:none;
+  border-radius:999px;
+  cursor:pointer;
+  font-weight:600;
+  transition:background .2s;
 }
+.card .btn{margin-top:12px}
+.btn:hover{background:var(--accent)}
 
-.btn:hover{
-background:#333;
-}
-
-
-
-/* CARRINHO */
-
+/* PAINEL DO CARRINHO */
 .cartPanel{
-position:fixed;
-top:0;
-right:0;
-width:320px;
-height:100%;
-background:#faf8f8;
-padding:15px;
-box-shadow:-5px 0 15px rgba(0,0,0,0.4);
-display:none;
-z-index:100;
-overflow-y:auto;
+  position:fixed;
+  top:0;
+  right:0;
+  width:340px;
+  max-width:100%;
+  height:100%;
+  background:var(--bg);
+  padding:70px 18px 18px;
+  box-shadow:-5px 0 15px rgba(0,0,0,.35);
+  display:none;
+  z-index:1000;
+  overflow-y:auto;
 }
-
-.cartHeader{
-display:flex;
-justify-content:space-between;
-align-items:center;
-}
-
-.closeBtn{
-background:#eee;
-border:none;
-padding:6px 10px;
-border-radius:5px;
-cursor:pointer;
-}
-
-.cartItem{
-display:flex;
-justify-content:space-between;
-align-items:center;
-margin:10px 0;
-}
-
-.qtyControls{
-display:flex;
-align-items:center;
-gap:5px;
-}
-
+.cartHeader{display:flex;justify-content:space-between;align-items:center}
+.closeBtn{background:var(--cream);border:none;padding:6px 10px;border-radius:6px;cursor:pointer}
+.cartItem{display:flex;justify-content:space-between;align-items:center;margin:10px 0;gap:8px}
+.qtyControls{display:flex;align-items:center;gap:5px}
 .qtyBtn{
-background:#7b3fa0;
-color:white;
-border:none;
-width:28px;
-height:28px;
-border-radius:6px;
-cursor:pointer;
+  background:var(--deep);
+  color:#fff;
+  border:none;
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  cursor:pointer;
 }
-
 .removeBtn{
-background:#f70707;
-border:none;
-color:white;
-width:28px;
-height:28px;
-border-radius:6px;
-cursor:pointer;
+  background:#fff;
+  border:1px solid var(--accent);
+  color:var(--accent);
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  cursor:pointer;
 }
-
-select, textarea{
-width:100%;
-margin-top:8px;
-padding:8px;
-border-radius:6px;
-border:1px solid #ccc;
+select,textarea{
+  width:100%;
+  margin-top:8px;
+  padding:9px;
+  border-radius:8px;
+  border:1px solid var(--muted);
+  background:#fff;
+  font-family:inherit;
 }
-
 .instagramBtn{
-width:100%;
-padding:10px;
-background:#800000;
-color:white;
-border:none;
-border-radius:6px;
-margin-top:8px;
-cursor:pointer;
+  width:100%;
+  padding:10px;
+  background:var(--deep);
+  color:#fff;
+  border:none;
+  border-radius:999px;
+  margin-top:8px;
+  cursor:pointer;
 }
-
 .totalBox{
-color:#800000;
-font-weight:bold;
-font-size:20px;
-padding:6px 10px;
-border-radius:8px;
-display:inline-block;
+  font-family:'Playfair Display',serif;
+  color:var(--deep);
+  font-weight:700;
+  font-size:22px;
+  margin:4px 0;
+  display:inline-block;
 }
 
 #btnTopo{
   position:fixed;
-  bottom:10px;
-  right:10px;
-  width:40px;
-  height:40px;
+  bottom:12px;
+  right:12px;
+  width:42px;
+  height:42px;
   border:none;
   border-radius:50%;
-  background:#800000;
-  color:white;
-  font-size:22px;
+  background:var(--deep);
+  color:#fff;
+  font-size:20px;
   cursor:pointer;
   z-index:9999;
   display:none;
   box-shadow:0 4px 12px rgba(0,0,0,.25);
 }
+#btnTopo:hover{transform:scale(1.05)}
 
-#btnTopo:hover{
-  transform:scale(1.05);
+/* CELULAR */
+@media (max-width:700px){
+  .hero{padding:0 14px}
+  .hero-card{grid-template-columns:1fr}
+  .hero-right{order:-1;min-height:190px}
+  .hero-image{
+    -webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent 100%);
+    mask-image:linear-gradient(to bottom,#000 55%,transparent 100%);
+  }
+  .hero-left{padding:8px 26px 28px}
+  .catalogoTopo{padding:14px 14px 0}
+  .destaques{padding:16px 14px 0}
+  .fitaOferta{width:92px;height:92px}
+  .fitaOferta span{top:18px;left:-34px;width:130px;font-size:10px;padding:4px 0}
+  .grid{grid-template-columns:repeat(2,1fr);gap:12px;padding:14px 14px 28px}
+  .card{padding:10px}
+  .card img{height:130px}
+  .card h3{font-size:14px}
+  .card .mini{width:36px;height:36px}
+  .cartPanel{width:100%}
 }
-
-/* Titulo */
-
-.titulo{
-font-size:clamp(15px, 4vw, 24px);
-font-weight:bold;
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .bannerTextoPulsando{animation:none}
+  .cartBtn,.btn{transition:none}
 }
 
 </style>
@@ -303,11 +410,11 @@ font-weight:bold;
 
 <header>
   <div class="logoArea">
-    <img src="imagens/00/Logo.jpg" class="logo" id="logoLoja">
-    <b class="titulo">Catálogo Bárbara Emily</b>
+    <img src="imagens/00/Logo.jpg" class="logo" id="logoLoja" alt="Logo Bárbara Emily">
+    <b class="titulo">BÁRBARA EMILY</b>
   </div>
 
-  <button class="cartBtn" onclick="toggleCarrinho()">
+  <button class="cartBtn" onclick="toggleCarrinho()" aria-label="Abrir carrinho">
     🛒
     <span id="cartBadge">0</span>
   </button>
@@ -317,13 +424,32 @@ font-weight:bold;
   <span id="textoBanner"></span>
 </div>
 
+
+<section class="hero" id="heroLoja">
+  <div class="hero-card">
+  <div class="hero-left">
+    <h1 class="hero-brand" id="heroTitulo">Beleza com identidade.</h1>
+    <p class="hero-tag" id="heroSubtitulo">Escolha seus produtos e finalize o pedido pelo carrinho.</p>
+    <a class="hero-cta" id="heroBotao" href="#produtosContainer">Ver produtos</a>
+  </div>
+  <div class="hero-right">
+    <img src="imagens/00/01.png" alt="" class="hero-image"
+         onerror="this.closest('.hero').classList.add('sem-foto')">
+  </div>
+  </div>
+</section>
+
+<section class="destaques" id="destaquesLoja" hidden>
+  <h2 id="destaquesTitulo">Produtos em destaque</h2>
+  <div class="grid" id="destaquesContainer"></div>
+</section>
+
 <!-- PRODUTOS AUTOMÁTICOS -->
 
-<div style="padding:15px;">
+<div class="catalogoTopo">
   <input
     id="buscaCliente"
     placeholder="🔍 Buscar produto..."
-    style="width:100%; padding:10px; border:1px solid #ccc; border-radius:8px; margin-bottom:12px;"
     oninput="filtrarProdutosCliente()"
   >
 
@@ -345,6 +471,8 @@ font-weight:bold;
 <!-- CARRINHO -->
 
 <div id="cartPanel" class="cartPanel">
+
+<button type="button" class="closeBtn" onclick="toggleCarrinho()" style="position:absolute;top:18px;left:18px;">← Continuar comprando</button>
 
 <p class="totalBox">Total: R$ <span id="total">0.00</span></p>
 
@@ -373,7 +501,7 @@ font-weight:bold;
     Via Uber flash (por conta do cliente)
   </option>
 
-  <==option value="loja">
+  <option value="loja">
     Entrega pela loja
   </option>
 </select>
@@ -488,6 +616,7 @@ let taxaEntregaBairro = 0;
 let categoriaFiltroCliente = "todos";
 let unsubscribePedidosAdmin = null;
 let statusFiltroPedidosAtual = "todos";
+let buscaPedidosAdminTimer = null;
 
 let configLoja = {
   descontoPix: 5,
@@ -505,8 +634,26 @@ let configLoja = {
     texto: "",
     corFundo: "#FFD700",
     corTexto: "#000000"
+  },
+
+  destaquesProdutos: {
+    ativo: true,
+    titulo: "Produtos em destaque"
+  },
+
+  destaque: {
+    ativo: true,
+    titulo: "Beleza com identidade.",
+    subtitulo: "Escolha seus produtos e finalize o pedido pelo carrinho.",
+    textoBotao: "Ver produtos",
+    imagemAtiva: false,
+    imagemDados: "",
+    imagemAjuste: "cover"
   }
 };
+
+// Imagem escolhida no painel e ainda não salva (null = sem alteração, "" = remover)
+let heroImagemPendente = null;
 
 // 🔐 login admin
 let adminLogado = false;
@@ -741,6 +888,23 @@ function gerarProdutos() {
         `;
       }
 
+      const listaFotos = fotosDoProduto(p);
+      const temGaleria = listaFotos.length > 1;
+
+      const setasHTML = temGaleria
+        ? `<button type="button" class="setaFoto esq" onclick="navegarFoto(${idTela}, -1)" aria-label="Foto anterior">‹</button>
+           <button type="button" class="setaFoto dir" onclick="navegarFoto(${idTela}, 1)" aria-label="Próxima foto">›</button>`
+        : "";
+
+      const miniaturasHTML = temGaleria
+        ? `<div class="miniaturas">${listaFotos.map((u, i) => `
+             <button type="button" class="mini${i === 0 ? " ativa" : ""}"
+               onclick="trocarFoto(${idTela}, ${i})" aria-label="Ver foto ${i + 1}">
+               <img src="${u}" alt="" loading="lazy"
+                    onerror="this.closest('.mini').style.display='none'">
+             </button>`).join("")}</div>`
+        : "";
+
       let tarjasHTML = "";
 
       const categoriasDestaque = Array.isArray(p.categoriasAdicionais)
@@ -752,7 +916,7 @@ function gerarProdutos() {
           <div style="
             position:absolute;
             top:8px;
-            left:8px;
+            ${p.promocao ? "right:8px; justify-content:flex-end;" : "left:8px;"}
             display:flex;
             flex-wrap:wrap;
             gap:5px;
@@ -761,7 +925,7 @@ function gerarProdutos() {
             ${categoriasDestaque.map(c => `
               <span style="
                 background:#800000;
-                color:black;
+                color:#fff;
                 padding:6px 10px;
                 border-radius:5px;
                 font-size:12px;
@@ -777,20 +941,27 @@ function gerarProdutos() {
 
       html += `
         <div class="card"
+          data-id="${p.id}"
           data-nome="${(p.nome || "").toLowerCase()}"
           data-categoria="${(p.categoria || "sem categoria").toLowerCase()}"
           data-categorias="${obterCategoriasProduto(p).map(c => c.toLowerCase()).join("|")}">
 
-          <div style="position:relative;">
+          <div class="imgBox">
             <img
               id="img${idTela}"
-              src="imagens/${p.pasta || ""}/${p.imagem || ""}"
+              src="${listaFotos[0]}"
               loading="lazy"
               decoding="async"
               onerror="this.onerror=null;this.src='imagens/sem-imagem.jpg'">
 
+            ${p.promocao ? `<div class="fitaOferta"><span>Oferta especial</span></div>` : ""}
+
             ${tarjasHTML}
+
+            ${setasHTML}
           </div>
+
+          ${miniaturasHTML}
 
           <h3>${p.nome || "Sem nome"} - ${p.marca || ""}</h3>
 
@@ -844,6 +1015,7 @@ function gerarProdutos() {
 
   });
   container.innerHTML = html;
+  renderDestaques();
 }
 
 window.mostrarBairrosEntrega = function() {
@@ -909,7 +1081,324 @@ window.addEventListener("scroll", () => {
 
 }, { passive: true });
 
+// Fotos do produto: até 3 arquivos na mesma pasta do GitHub (imagem, imagem2, imagem3)
+function fotosDoProduto(p) {
+  const pasta = p?.pasta || "";
+
+  const nomes = [p?.imagem, p?.imagem2, p?.imagem3, p?.imagem4, p?.imagem5, p?.imagem6]
+    .map(n => String(n || "").trim())
+    .filter(Boolean);
+
+  if (nomes.length === 0) nomes.push("");
+
+  return nomes.map(n => `imagens/${pasta}/${n}`);
+}
+
+function produtoTemEstoqueTela(p) {
+  const e = p.estoque;
+  if (typeof e === "number") return e > 0;
+  if (e && typeof e === "object") {
+    return Object.values(e).some(v => Number(v) > 0);
+  }
+  return false;
+}
+
+function renderDestaques() {
+  const secao = document.getElementById("destaquesLoja");
+  const box = document.getElementById("destaquesContainer");
+  if (!secao || !box) return;
+
+  const cfg = configLoja.destaquesProdutos || {};
+
+  const lista = produtos.filter(p =>
+    p && p.destaque === true &&
+    p.ativo !== false &&
+    p.nome && p.preco != null
+  );
+
+  if (cfg.ativo === false || lista.length === 0) {
+    secao.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+
+  document.getElementById("destaquesTitulo").textContent =
+    cfg.titulo || "Produtos em destaque";
+
+  box.innerHTML = "";
+
+  lista.forEach(p => {
+    const temOpcoes = Array.isArray(p.opcoes) && p.opcoes.length > 0;
+    const temEstoque = produtoTemEstoqueTela(p);
+    const usaLive = produtoPodeUsarPrecoLive(p);
+
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const caixaImg = document.createElement("div");
+    caixaImg.className = "imgBox";
+
+    const img = document.createElement("img");
+    img.loading = "lazy";
+    img.alt = p.nome;
+    const fotos = fotosDoProduto(p);
+    img.src = fotos[0];
+    img.onerror = function () {
+      this.onerror = null;
+      this.src = "imagens/sem-imagem.jpg";
+    };
+
+    const titulo = document.createElement("h3");
+    titulo.textContent = p.marca ? `${p.nome} - ${p.marca}` : p.nome;
+
+    const preco = document.createElement("div");
+    preco.className = "price";
+    if (usaLive) {
+      preco.textContent = `R$ ${Number(p.precoLive).toFixed(2)}`;
+    } else {
+      preco.textContent = `R$ ${Number(p.preco).toFixed(2)}`;
+    }
+
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.className = "btn";
+
+    if (!temEstoque) {
+      botao.textContent = "Esgotado";
+      botao.disabled = true;
+    } else if (temOpcoes) {
+      botao.textContent = "Escolher opção";
+      botao.addEventListener("click", () => irParaProduto(p.id));
+    } else {
+      botao.textContent = "Adicionar";
+      botao.addEventListener("click", () => window.addProduto(p.id, null));
+    }
+
+    caixaImg.appendChild(img);
+
+    if (p.promocao) {
+      const fita = document.createElement("div");
+      fita.className = "fitaOferta";
+      const txt = document.createElement("span");
+      txt.textContent = "Oferta especial";
+      fita.appendChild(txt);
+      caixaImg.appendChild(fita);
+    }
+
+    // galeria (setas e miniaturas) quando o produto tem mais de uma foto
+    let miniaturas = null;
+
+    if (fotos.length > 1) {
+      const botoesMini = [];
+      let atual = 0;
+
+      const mostrar = i => {
+        atual = i;
+        img.onerror = function () {
+          this.onerror = null;
+          this.src = "imagens/sem-imagem.jpg";
+        };
+        img.src = fotos[i];
+        botoesMini.forEach((b, k) => b.classList.toggle("ativa", k === i));
+      };
+
+      ["esq", "dir"].forEach(lado => {
+        const seta = document.createElement("button");
+        seta.type = "button";
+        seta.className = `setaFoto ${lado}`;
+        seta.textContent = lado === "esq" ? "‹" : "›";
+        seta.setAttribute("aria-label", lado === "esq" ? "Foto anterior" : "Próxima foto");
+        seta.addEventListener("click", () => {
+          const passo = lado === "esq" ? -1 : 1;
+          mostrar((atual + passo + fotos.length) % fotos.length);
+        });
+        caixaImg.appendChild(seta);
+      });
+
+      miniaturas = document.createElement("div");
+      miniaturas.className = "miniaturas";
+
+      fotos.forEach((url, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "mini" + (i === 0 ? " ativa" : "");
+        b.setAttribute("aria-label", `Ver foto ${i + 1}`);
+
+        const t = document.createElement("img");
+        t.src = url;
+        t.alt = "";
+        t.loading = "lazy";
+        t.onerror = () => { b.style.display = "none"; };
+
+        b.appendChild(t);
+        b.addEventListener("click", () => mostrar(i));
+        botoesMini.push(b);
+        miniaturas.appendChild(b);
+      });
+    }
+
+    card.append(caixaImg);
+    if (miniaturas) card.append(miniaturas);
+    card.append(titulo, preco, botao);
+    box.appendChild(card);
+  });
+
+  secao.hidden = false;
+}
+
+// Leva o cliente até o card completo do produto (onde escolhe a opção)
+function irParaProduto(id) {
+  const busca = document.getElementById("buscaCliente");
+  if (busca) busca.value = "";
+  window.filtrarCategoriaCliente("todos");
+
+  const alvo = document.querySelector(
+    `#produtosContainer .card[data-id="${CSS.escape(id)}"]`
+  );
+  if (!alvo) return;
+
+  alvo.scrollIntoView({ behavior: "smooth", block: "center" });
+  alvo.classList.add("realce");
+  setTimeout(() => alvo.classList.remove("realce"), 2000);
+}
+
+function atualizarHeroLoja() {
+  const hero = document.getElementById("heroLoja");
+  if (!hero) return;
+
+  const d = configLoja.destaque || {};
+
+  if (d.ativo === false) {
+    hero.style.display = "none";
+    return;
+  }
+
+  hero.style.display = "";
+
+  document.getElementById("heroTitulo").textContent = d.titulo || "";
+  document.getElementById("heroSubtitulo").textContent = d.subtitulo || "";
+
+  const botao = document.getElementById("heroBotao");
+  botao.textContent = d.textoBotao || "";
+  botao.style.display = d.textoBotao ? "" : "none";
+
+  // Imagem: a da promoção (se ativada) ou a foto padrão da loja
+  const img = hero.querySelector(".hero-image");
+  if (img) {
+    const usaPromo = Boolean(d.imagemAtiva && d.imagemDados);
+    const origem = usaPromo ? d.imagemDados : "imagens/00/01.png";
+
+    if (img.getAttribute("src") !== origem) {
+      hero.classList.remove("sem-foto");
+      img.src = origem;
+    }
+
+    hero.classList.toggle(
+      "img-inteira",
+      usaPromo && d.imagemAjuste === "contain"
+    );
+  }
+}
+
+// Reduz a imagem e converte para JPEG leve (cabe no documento de configuração)
+function comprimirImagemDestaque(arquivo) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(arquivo);
+    const imagem = new Image();
+
+    imagem.onload = () => {
+      URL.revokeObjectURL(url);
+
+      const limiteChars = 120 * 1024 * 1.37; // ~120 KB em base64
+      let largura = Math.min(900, imagem.naturalWidth);
+
+      for (let tentativa = 0; tentativa < 8; tentativa++) {
+        const altura = Math.round(imagem.naturalHeight * (largura / imagem.naturalWidth));
+        const canvas = document.createElement("canvas");
+        canvas.width = largura;
+        canvas.height = altura;
+
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, largura, altura);
+        ctx.drawImage(imagem, 0, 0, largura, altura);
+
+        for (let q = 0.85; q >= 0.45; q -= 0.1) {
+          const dados = canvas.toDataURL("image/jpeg", q);
+          if (dados.length <= limiteChars) {
+            resolve(dados);
+            return;
+          }
+        }
+
+        largura = Math.round(largura * 0.8);
+      }
+
+      reject(new Error("Não foi possível reduzir a imagem o suficiente."));
+    };
+
+    imagem.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Arquivo de imagem inválido."));
+    };
+
+    imagem.src = url;
+  });
+}
+
+function mostrarPreviewImagemAdmin(origem) {
+  const caixa = document.getElementById("heroImagemPreviewBox");
+  const img = document.getElementById("heroImagemPreviewAdmin");
+  if (!caixa || !img) return;
+
+  if (origem) {
+    img.src = origem;
+    caixa.style.display = "block";
+  } else {
+    img.removeAttribute("src");
+    caixa.style.display = "none";
+  }
+}
+
+async function escolherImagemDestaqueAdmin(evento) {
+  const arquivo = evento.target.files && evento.target.files[0];
+  const status = document.getElementById("heroImagemStatusAdmin");
+  if (!arquivo) return;
+
+  if (!arquivo.type.startsWith("image/")) {
+    alert("Escolha um arquivo de imagem (JPG, PNG ou WEBP).");
+    evento.target.value = "";
+    return;
+  }
+
+  status.textContent = "Preparando imagem...";
+
+  try {
+    heroImagemPendente = await comprimirImagemDestaque(arquivo);
+    mostrarPreviewImagemAdmin(heroImagemPendente);
+    status.textContent = "Imagem pronta. Clique em \"Salvar configuração\" para publicar.";
+  } catch (erro) {
+    console.error("Erro ao preparar imagem:", erro);
+    status.textContent = "";
+    alert("Não foi possível usar essa imagem. Tente outra.");
+  }
+
+  evento.target.value = "";
+}
+
+window.removerImagemDestaqueAdmin = function () {
+  heroImagemPendente = "";
+  mostrarPreviewImagemAdmin("");
+  document.getElementById("heroImagemAtivaAdmin").checked = false;
+  document.getElementById("heroImagemStatusAdmin").textContent =
+    "Imagem removida. Clique em \"Salvar configuração\" para confirmar.";
+};
+
 function atualizarBannerAviso() {
+
+  // também atualiza a faixa de destaque e os produtos em destaque
+  atualizarHeroLoja();
+  renderDestaques();
 
   const banner = document.getElementById("bannerAviso");
 
@@ -979,6 +1468,46 @@ window.atualizarTaxaBairro = function() {
   atualizarCarrinho();
 }
 
+window.trocarFoto = function (idTela, indice) {
+  const produto = produtos[idTela - 1];
+  const img = document.getElementById("img" + idTela);
+  if (!produto || !img) return;
+
+  const urls = fotosDoProduto(produto);
+  if (!urls[indice]) return;
+
+  img.onerror = function () {
+    this.onerror = null;
+    this.src = "imagens/sem-imagem.jpg";
+  };
+  img.src = urls[indice];
+
+  const card = img.closest(".card");
+  if (card) {
+    card.querySelectorAll(".mini").forEach((b, i) => {
+      b.classList.toggle("ativa", i === indice);
+    });
+  }
+};
+
+window.navegarFoto = function (idTela, passo) {
+  const img = document.getElementById("img" + idTela);
+  const produto = produtos[idTela - 1];
+  if (!img || !produto) return;
+
+  const total = fotosDoProduto(produto).length;
+  const card = img.closest(".card");
+  const botoes = card ? [...card.querySelectorAll(".mini")] : [];
+  const atual = botoes.findIndex(b => b.classList.contains("ativa"));
+
+  // atual = -1: está aparecendo a foto de uma variação (opção escolhida)
+  const proximo = atual === -1
+    ? (passo > 0 ? 0 : total - 1)
+    : (atual + passo + total) % total;
+
+  window.trocarFoto(idTela, proximo);
+};
+
 window.trocarImagem = function (selectId, imgId, pasta) {
 
   const select = document.getElementById(selectId);
@@ -990,8 +1519,7 @@ window.trocarImagem = function (selectId, imgId, pasta) {
   const produto = produtos[numero - 1];
 
       if (produto) {
-        document.getElementById(imgId).src =
-          `imagens/${produto.pasta}/${produto.imagem}`;
+        window.trocarFoto(numero, 0);
       }
 
       const stockId = imgId.replace("img", "stock");
@@ -1018,6 +1546,12 @@ window.trocarImagem = function (selectId, imgId, pasta) {
 
   if (nomeImagem) {
     img.src = "imagens/" + pasta + "/" + nomeImagem;
+
+    // foto da variação na tela: nenhuma miniatura fica marcada
+    const cardTroca = img.closest(".card");
+    if (cardTroca) {
+      cardTroca.querySelectorAll(".mini").forEach(b => b.classList.remove("ativa"));
+    }
     img.onerror = function () {
       this.onerror = null;
       this.src = "imagens/sem-imagem.jpg";
@@ -1262,8 +1796,8 @@ if (pagamento === "PIX" && subtotalElegivelPix >= minimoPix) {
 
       ${
         pagamento === "PIX" && subtotalElegivelPix < minimoPix
-          ? `<div style="color:#8b0000;">
-              Desconto no PIX acima de R$ ${minimoPix.toFixed(2)} Exceto promoções
+          ? `<div style="color:#800000;">
+              Desconto no PIX acima de R$ ${minimoPix.toFixed(2)} Exceto produtos em oferta
             </div>`
           : ""
       }
@@ -1446,7 +1980,7 @@ window.addProduto = async function(produtoId, selectId) {
         const img = document.getElementById("img" + numero);
 
         if (img) {
-          img.src = `imagens/${produto.pasta}/${produto.imagem}`;
+          window.trocarFoto(parseInt(numero), 0);
         }
       }
     }
@@ -1985,77 +2519,7 @@ async function salvarPedidoFirebaseComDesconto(
 }
 
 
-window.abrirPedidosAdmin = function () {
-  let html = `
-    <h2>📦 Pedidos</h2>
-    <div id="listaPedidosAdmin">Carregando...</div>
-  `;
 
-  painelAdmin.innerHTML += html;
-
-  const pedidosRef = query(
-    collection(db, "Pedidos"),
-    orderBy("criadoEm", "desc")
-  );
-
-  snapshot.forEach(docSnap => {
-
-    let pedido = docSnap.data();
-
-    if (pedido.status !== "concluido") {
-      pedidosPendentes++;
-      return;
-    }
-
-    if (!pedido.criadoEm) return;
-
-    let dataPedido = pedido.criadoEm.toDate();
-
-    let incluir = true;
-
-    if (periodo === "hoje") {
-
-      incluir =
-        dataPedido.getDate() === agora.getDate() &&
-        dataPedido.getMonth() === agora.getMonth() &&
-        dataPedido.getFullYear() === agora.getFullYear();
-
-    } else if (periodo === "7dias") {
-
-      let limite = new Date();
-      limite.setDate(limite.getDate() - 7);
-
-      incluir = dataPedido >= limite;
-
-    } else if (periodo === "30dias") {
-
-      let limite = new Date();
-      limite.setDate(limite.getDate() - 30);
-
-      incluir = dataPedido >= limite;
-    }
-
-    if (!incluir) return;
-
-    totalPedidos++;
-    faturamento += Number(pedido.total || 0);
-
-    let itensPedido = Array.isArray(pedido.itens)
-      ? pedido.itens
-      : [];
-
-    itensPedido.forEach(item => {
-
-      let nome = item.nome || "Produto";
-
-      let qtd = Number(item.qtd || 0);
-
-      produtosVendidos[nome] =
-        (produtosVendidos[nome] || 0) + qtd;
-    });
-
-  });
-};
 
 function gerarMensagemStatusPedido(pedido, novoStatus) {
 
@@ -2198,6 +2662,12 @@ window.atualizarStatusPedido = async function (pedidoId, novoStatus) {
 
     const pedidoRef = doc(db, "Pedidos", pedidoId);
 
+    // Ao concluir, guarda o custo de cada item neste momento (base do cálculo de lucro)
+    let custosParaGravar = null;
+    if (novoStatus === "concluido") {
+      custosParaGravar = await custosDosItensDoPedido(pedidoRef);
+    }
+
     await runTransaction(db, async (transaction) => {
 
       const pedidoSnap = await transaction.get(pedidoRef);
@@ -2275,10 +2745,36 @@ window.atualizarStatusPedido = async function (pedidoId, novoStatus) {
 
       }
 
+      let extraCusto = {};
+
+      if (novoStatus === "concluido" && custosParaGravar) {
+        let totalCusto = 0;
+        let completo = true;
+
+        const itensComCusto = itens.map(item => {
+          const c = custosParaGravar[item.produtoId];
+
+          if (Number.isFinite(c)) {
+            totalCusto += c * Number(item.qtd || 0);
+            return { ...item, custo: c };
+          }
+
+          completo = false;
+          return item;
+        });
+
+        extraCusto = {
+          itens: itensComCusto,
+          custoTotal: Number(totalCusto.toFixed(2)),
+          custoCompleto: completo
+        };
+      }
+
       transaction.update(
         pedidoRef,
         {
-          status: novoStatus
+          status: novoStatus,
+          ...extraCusto
         }
       );
 
@@ -2466,19 +2962,6 @@ function atualizarSelect(selectId, stockId) {
       option.disabled = false;
       option.text = textoOriginal;
     }
-  }
-}
-
-async function marcarReservaExpirada(item) {
-  if (!item.reservaId) return;
-
-  try {
-    await updateDoc(doc(db, "Reservas", item.reservaId), {
-      status: "expirada",
-      expiradoEmMs: Date.now()
-    });
-  } catch (erro) {
-    console.warn("Não foi possível marcar a reserva como expirada:", erro);
   }
 }
 
@@ -2796,6 +3279,81 @@ window.renderDashboardAdmin = function () {
       <label>Cor do texto</label>
       <input type="color" id="bannerCorTexto">
 
+      <hr style="margin:18px 0;">
+
+      <h4 style="margin:0 0 8px;">Área de produtos em destaque</h4>
+
+      <label style="display:block;margin-top:10px;">
+        <input type="checkbox" id="destaquesAtivoAdmin">
+        Mostrar produtos em destaque na loja
+      </label>
+
+      <label style="display:block; margin-top:10px;">
+        Título da área:
+        <input type="text" id="destaquesTituloAdmin" maxlength="50" style="width:100%; margin-top:6px;">
+      </label>
+
+      <p style="font-size:13px; color:#666; margin:8px 0 0;">
+        Para escolher quais produtos aparecem, marque a caixa "Produto em destaque" na edição de cada produto.
+      </p>
+
+      <hr style="margin:18px 0;">
+
+      <h4 style="margin:0 0 8px;">Faixa de destaque (topo da loja)</h4>
+
+      <label style="display:block;margin-top:10px;">
+        <input type="checkbox" id="heroAtivoAdmin">
+        Mostrar faixa de destaque
+      </label>
+
+      <label style="display:block; margin-top:10px;">
+        Título:
+        <input type="text" id="heroTituloAdmin" maxlength="80" style="width:100%; margin-top:6px;">
+      </label>
+
+      <label style="display:block; margin-top:10px;">
+        Texto abaixo do título:
+        <textarea id="heroSubtituloAdmin" rows="2" maxlength="160" style="width:100%; margin-top:6px;"></textarea>
+      </label>
+
+      <label style="display:block; margin-top:10px;">
+        Texto do botão (deixe vazio para esconder):
+        <input type="text" id="heroBotaoAdmin" maxlength="30" style="width:100%; margin-top:6px;">
+      </label>
+
+      <h4 style="margin:18px 0 8px;">Imagem da promoção</h4>
+
+      <label style="display:block;margin-top:6px;">
+        <input type="checkbox" id="heroImagemAtivaAdmin">
+        Mostrar imagem da promoção na faixa
+      </label>
+
+      <p style="font-size:13px; color:#666; margin:6px 0;">
+        Desligada, a loja volta a mostrar a foto padrão.
+      </p>
+
+      <input type="file" id="heroImagemArquivoAdmin" accept="image/*" style="margin-top:6px;">
+
+      <div id="heroImagemPreviewBox" style="display:none; margin-top:8px;">
+        <img id="heroImagemPreviewAdmin" alt="Prévia da imagem"
+             style="max-width:100%; max-height:180px; border-radius:8px; border:1px solid #ddd;">
+        <div>
+          <button type="button" onclick="removerImagemDestaqueAdmin()" style="margin-top:6px;">
+            Remover imagem
+          </button>
+        </div>
+      </div>
+
+      <label style="display:block; margin-top:10px;">
+        Como mostrar a imagem:
+        <select id="heroImagemAjusteAdmin" style="width:100%; margin-top:6px;">
+          <option value="cover">Preencher o espaço (pode cortar as bordas)</option>
+          <option value="contain">Mostrar inteira (pode sobrar espaço)</option>
+        </select>
+      </label>
+
+      <p id="heroImagemStatusAdmin" style="font-size:13px; color:#555; margin:6px 0;"></p>
+
       <div style="margin-top:10px;">
         <button onclick="salvarConfigLoja()">Salvar configuração</button>
       </div>
@@ -2825,6 +3383,29 @@ window.renderDashboardAdmin = function () {
 
   document.getElementById("liveAtivaAdmin").checked =
     configLoja.liveAtiva || false;
+
+  document.getElementById("destaquesAtivoAdmin").checked =
+    configLoja.destaquesProdutos?.ativo !== false;
+  document.getElementById("destaquesTituloAdmin").value =
+    configLoja.destaquesProdutos?.titulo ?? "Produtos em destaque";
+
+  document.getElementById("heroAtivoAdmin").checked =
+    configLoja.destaque?.ativo !== false;
+  document.getElementById("heroTituloAdmin").value =
+    configLoja.destaque?.titulo ?? "";
+  document.getElementById("heroSubtituloAdmin").value =
+    configLoja.destaque?.subtitulo ?? "";
+  document.getElementById("heroBotaoAdmin").value =
+    configLoja.destaque?.textoBotao ?? "";
+
+  heroImagemPendente = null;
+  document.getElementById("heroImagemAtivaAdmin").checked =
+    configLoja.destaque?.imagemAtiva === true;
+  document.getElementById("heroImagemAjusteAdmin").value =
+    configLoja.destaque?.imagemAjuste === "contain" ? "contain" : "cover";
+  mostrarPreviewImagemAdmin(configLoja.destaque?.imagemDados || "");
+  document.getElementById("heroImagemArquivoAdmin")
+    .addEventListener("change", escolherImagemDestaqueAdmin);
 
   document.getElementById("bannerCorFundo").value =
     configLoja.bannerAviso?.corFundo || "#FFD700";
@@ -2876,6 +3457,17 @@ window.salvarConfigLoja = async function () {
       return;
     }
 
+    const heroImagemAtiva =
+      document.getElementById("heroImagemAtivaAdmin").checked;
+    const heroImagemFinal = heroImagemPendente !== null
+      ? heroImagemPendente
+      : (configLoja.destaque?.imagemDados || "");
+
+    if (heroImagemAtiva && !heroImagemFinal) {
+      alert("Escolha uma imagem antes de ativar a imagem da promoção.");
+      return;
+    }
+
     configLoja.descontoPix = desconto;
     configLoja.minimoPix = minimo;
 
@@ -2891,6 +3483,21 @@ window.salvarConfigLoja = async function () {
       corFundo: document.getElementById("bannerCorFundo").value,
       corTexto: document.getElementById("bannerCorTexto").value,
       pulsar: document.getElementById("bannerPulsar").checked
+    };
+
+    configLoja.destaquesProdutos = {
+      ativo: document.getElementById("destaquesAtivoAdmin").checked,
+      titulo: document.getElementById("destaquesTituloAdmin").value.trim() || "Produtos em destaque"
+    };
+
+    configLoja.destaque = {
+      ativo: document.getElementById("heroAtivoAdmin").checked,
+      titulo: document.getElementById("heroTituloAdmin").value.trim(),
+      subtitulo: document.getElementById("heroSubtituloAdmin").value.trim(),
+      textoBotao: document.getElementById("heroBotaoAdmin").value.trim(),
+      imagemAtiva: heroImagemAtiva,
+      imagemDados: heroImagemFinal,
+      imagemAjuste: document.getElementById("heroImagemAjusteAdmin").value
     };
 
     console.log("DADOS:", configLoja);
@@ -2930,6 +3537,10 @@ window.salvarConfigLoja = async function () {
 
     console.log("SALVOU NO FIREBASE");
 
+    heroImagemPendente = null;
+    const statusImg = document.getElementById("heroImagemStatusAdmin");
+    if (statusImg) statusImg.textContent = "";
+
     atualizarBannerAviso();
 
     gerarProdutos();
@@ -2944,6 +3555,237 @@ window.salvarConfigLoja = async function () {
   }
 };
 
+// ===== CUSTOS E LUCRO =====
+// Os custos ficam na coleção "Custos" (um documento por produto: {custo}),
+// separada de "Produtos" para que os clientes não consigam ler.
+let custosCache = null;          // {produtoId: custo}; null = ainda não lido ou indisponível
+let custosCarregando = false;
+let custosCarregadoEm = 0;
+
+async function carregarCustos(forcar = false) {
+  if (!forcar && custosCache && Date.now() - custosCarregadoEm < 60000) {
+    return true;
+  }
+
+  custosCarregando = true;
+
+  try {
+    const snap = await getDocs(collection(db, "Custos"));
+    const mapa = {};
+
+    snap.forEach(d => {
+      const v = Number(d.data().custo);
+      if (Number.isFinite(v)) mapa[d.id] = v;
+    });
+
+    custosCache = mapa;
+    custosCarregadoEm = Date.now();
+    return true;
+  } catch (erro) {
+    console.error("Custos indisponíveis:", erro);
+    custosCache = null;
+    return false;
+  } finally {
+    custosCarregando = false;
+  }
+}
+
+// Lê "12,50" ou "12.50". Retorna null (vazio), NaN (inválido) ou o número.
+function lerNumeroBR(texto) {
+  let t = String(texto ?? "").trim().replace(/\s/g, "").replace(/^R\$/i, "");
+  if (!t) return null;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+
+function escaparHtmlPainel(texto) {
+  return String(texto).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function normalizarNomeCusto(texto) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Procura o produto pelo nome (o item do pedido é "Produto – opção").
+// Devolve undefined se nenhum produto tem esse nome. Se houver mais de um produto com
+// o mesmo nome e custos diferentes (ou algum sem custo), marca como ambíguo e NÃO escolhe um.
+function acharCustoPorNome(nomeItem) {
+  const alvo = normalizarNomeCusto(nomeItem);
+  let melhorTam = 0;
+  let candidatos = [];
+
+  produtos.forEach(p => {
+    const n = normalizarNomeCusto(p.nome);
+    if (!n) return;
+
+    const bate = alvo === n || alvo.startsWith(n + " – ") || alvo.startsWith(n + " - ");
+    if (!bate) return;
+
+    if (n.length > melhorTam) {
+      melhorTam = n.length;
+      candidatos = [p];
+    } else if (n.length === melhorTam) {
+      candidatos.push(p);
+    }
+  });
+
+  if (candidatos.length === 0) return undefined;
+
+  const custos = candidatos.map(p => (custosCache ? custosCache[p.id] : undefined));
+
+  if (candidatos.length === 1) {
+    return { produto: candidatos[0], custo: custos[0], ambiguo: false, qtd: 1 };
+  }
+
+  const iguais = custos.every(c => c !== undefined && c === custos[0]);
+
+  return {
+    produto: candidatos[0],
+    custo: iguais ? custos[0] : undefined,
+    ambiguo: !iguais,
+    qtd: candidatos.length
+  };
+}
+
+// Receita sem frete, custo dos itens e itens sem custo conhecido de um pedido.
+// Usa o custo gravado no item ao concluir; se não houver, o custo atual do produto.
+// O item do pedido é gravado como "Produto – opção". Aqui sai só o produto.
+function nomeBaseDoItem(item) {
+  const nome = String(item.nome || "Produto");
+  const opcao = String(item.opcao || "");
+
+  if (opcao && opcao !== "unico") {
+    const sufixo = ` – ${opcao}`;
+    if (nome.endsWith(sufixo)) {
+      return nome.slice(0, nome.length - sufixo.length);
+    }
+  }
+
+  return nome;
+}
+
+function nomeDoProdutoNoCatalogo(p) {
+  return `${p.nome || "Sem nome"}${p.marca ? " · " + p.marca : ""}`;
+}
+
+function calcularPedidoFinanceiro(pedido) {
+  const frete = Number(pedido.taxaEntrega || 0);
+  const receita = Math.max(0, Number(pedido.total || 0) - frete);
+  const itens = Array.isArray(pedido.itens) ? pedido.itens : [];
+
+  let custo = 0;
+  const semCusto = [];
+  const comCusto = [];
+  const linhas = [];
+
+  itens.forEach(item => {
+    const qtd = Number(item.qtd || 0);
+    const nome = nomeBaseDoItem(item);
+
+    let unitario = typeof item.custo === "number" ? item.custo : undefined;
+    let origem = unitario !== undefined ? "gravado no pedido" : "";
+    let idUsado = item.produtoId || "";
+
+    let produtoRef = item.produtoId
+      ? produtos.find(x => x.id === item.produtoId)
+      : undefined;
+
+    if (unitario === undefined && custosCache) {
+      unitario = custosCache[item.produtoId];
+      if (unitario !== undefined) origem = "cadastro atual";
+
+      if (unitario === undefined) {
+        const achado = acharCustoPorNome(item.nome);
+
+        if (achado && achado.ambiguo) {
+          origem = `sem custo — ${achado.qtd} produtos com este nome`;
+        } else if (achado && achado.custo !== undefined) {
+          unitario = achado.custo;
+          idUsado = achado.produto.id;
+          produtoRef = achado.produto;
+          origem = "cadastro atual (pelo nome)";
+        }
+      }
+    }
+
+    const produtoNome = produtoRef
+      ? nomeDoProdutoNoCatalogo(produtoRef)
+      : (item.produtoId
+          ? `${nome} (não está mais no catálogo)`
+          : `${nome} (pedido sem código do produto)`);
+
+    if (Number.isFinite(unitario)) {
+      custo += unitario * qtd;
+      comCusto.push(idUsado || nome);
+      linhas.push({ nome, qtd, unit: unitario, origem, produtoNome });
+    } else {
+      semCusto.push({ id: item.produtoId || "", nome });
+      linhas.push({ nome, qtd, unit: undefined, origem: origem || "sem custo", produtoNome });
+    }
+  });
+
+  return { receita, frete, custo, semCusto, comCusto, linhas };
+}
+
+// Ao concluir um pedido: lê só os custos dos itens dele. Falhas não impedem a conclusão.
+async function custosDosItensDoPedido(pedidoRef) {
+  try {
+    const pedidoSnap = await getDoc(pedidoRef);
+    if (!pedidoSnap.exists()) return null;
+
+    const itens = Array.isArray(pedidoSnap.data().itens) ? pedidoSnap.data().itens : [];
+    const ids = [...new Set(itens.map(i => i.produtoId).filter(Boolean))];
+    const mapa = {};
+
+    await Promise.all(ids.map(async id => {
+      const c = await getDoc(doc(db, "Custos", id));
+      const v = c.exists() ? Number(c.data().custo) : NaN;
+      if (Number.isFinite(v)) mapa[id] = v;
+    }));
+
+    return mapa;
+  } catch (erro) {
+    console.warn("Não foi possível ler os custos do pedido:", erro);
+    return null;
+  }
+}
+
+async function preencherCustosAdmin() {
+  const campos = [
+    ...document.querySelectorAll('input[id^="p_custo_"]'),
+    document.getElementById("novo_custo")
+  ].filter(Boolean);
+
+  const ok = await carregarCustos(true);
+
+  campos.forEach(campo => {
+    if (!ok) {
+      campo.disabled = true;
+      campo.dataset.ok = "0";
+      campo.placeholder = "indisponível — confira as regras do Firebase";
+      return;
+    }
+
+    const id = campo.dataset.id;
+    if (id) {
+      const v = custosCache[id];
+      campo.value = Number.isFinite(v) ? String(v).replace(".", ",") : "";
+    }
+
+    campo.disabled = false;
+    campo.dataset.ok = "1";
+    campo.placeholder = "0,00";
+  });
+}
+
 let unsubscribeDashboardVendas = null;
 let pedidosDashboardCache = [];
 let periodoDashboardAtual = "total";
@@ -2951,13 +3793,24 @@ let periodoDashboardAtual = "total";
 function renderizarDashboardVendas(periodo = "total") {
 
   let totalPedidos = 0;
-  let faturamento = 0;
+  let receitaTotal = 0;
+  let freteTotal = 0;
+  let custoTotal = 0;
+  const semCustoMap = new Map();
+  const custosUsados = new Set();
+  const linhasCusto = new Map();
   let produtosVendidos = {};
   let pedidosPendentes = 0;
+  let pedidosCancelados = 0;
 
   const agora = new Date();
 
   pedidosDashboardCache.forEach(pedido => {
+
+    if (pedido.status === "cancelado") {
+      pedidosCancelados++;
+      return;
+    }
 
     if (pedido.status !== "concluido") {
       pedidosPendentes++;
@@ -3001,7 +3854,22 @@ function renderizarDashboardVendas(periodo = "total") {
     if (!incluir) return;
 
     totalPedidos++;
-    faturamento += Number(pedido.total || 0);
+
+    const fin = calcularPedidoFinanceiro(pedido);
+    receitaTotal += fin.receita;
+    freteTotal += fin.frete;
+    custoTotal += fin.custo;
+    fin.comCusto.forEach(id => custosUsados.add(id));
+    fin.linhas.forEach(l => {
+      const k = `${l.produtoNome}|${l.unit === undefined ? "x" : l.unit}|${l.origem}`;
+      const atual = linhasCusto.get(k) || { ...l, qtd: 0 };
+      atual.qtd += l.qtd;
+      linhasCusto.set(k, atual);
+    });
+    fin.semCusto.forEach(it => {
+      const chave = it.id || it.nome;
+      if (!semCustoMap.has(chave)) semCustoMap.set(chave, it);
+    });
 
     let itensPedido = Array.isArray(pedido.itens)
       ? pedido.itens
@@ -3018,6 +3886,67 @@ function renderizarDashboardVendas(periodo = "total") {
 
   });
 
+  const lucro = receitaTotal - custoTotal;
+  const margem = receitaTotal > 0 ? (lucro / receitaTotal) * 100 : 0;
+
+  let avisoCusto = "";
+  const qtdCustos = custosCache ? Object.keys(custosCache).length : 0;
+
+  if (custosCarregando && custosCache === null) {
+    avisoCusto = "⏳ Calculando custos...";
+  } else if (semCustoMap.size > 0 && custosCache === null) {
+    avisoCusto =
+      "⚠️ Não consegui ler os custos. Confira as regras do Firebase para a coleção Custos. O lucro está incompleto.";
+  } else if (semCustoMap.size > 0) {
+    // um nome por produto (sem repetir variações do mesmo produto)
+    const nomes = [...semCustoMap.values()]
+      .map(it => produtos.find(x => x.id === it.id)?.nome || it.nome)
+      .filter((n, i, arr) => arr.indexOf(n) === i);
+
+    const lista = nomes.slice(0, 5).map(escaparHtmlPainel).join(", ");
+    const resto = nomes.length > 5 ? ` e mais ${nomes.length - 5}` : "";
+
+    avisoCusto =
+      `⚠️ ${nomes.length} produto(s) vendido(s) sem custo: ${lista}${resto}. ` +
+      `Custos cadastrados: ${qtdCustos}. O lucro pode estar maior que o real.`;
+  }
+
+  const celula = "padding:4px 8px; border-bottom:1px solid #eee;";
+
+  const linhasDetalheHTML = [...linhasCusto.values()]
+    .sort((a, b) => ((b.unit ?? -1) * b.qtd) - ((a.unit ?? -1) * a.qtd))
+    .map(l => `
+      <tr>
+        <td style="${celula}">${escaparHtmlPainel(l.produtoNome)}</td>
+        <td style="${celula} text-align:center;">${l.qtd}</td>
+        <td style="${celula} text-align:right;">${l.unit === undefined ? "—" : l.unit.toFixed(2)}</td>
+        <td style="${celula} text-align:right;">${l.unit === undefined ? "—" : (l.unit * l.qtd).toFixed(2)}</td>
+        <td style="${celula}">${l.origem}</td>
+      </tr>`)
+    .join("");
+
+  const contagemNomes = {};
+  produtos.forEach(p => {
+    const n = normalizarNomeCusto(p.nome);
+    contagemNomes[n] = (contagemNomes[n] || 0) + 1;
+  });
+
+  const linhasCadastradosHTML = custosCache
+    ? produtos
+        .filter(p => custosCache[p.id] !== undefined)
+        .sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"))
+        .map(p => {
+          const rep = contagemNomes[normalizarNomeCusto(p.nome)];
+          return `
+            <tr>
+              <td style="${celula}">${escaparHtmlPainel(nomeDoProdutoNoCatalogo(p))}</td>
+              <td style="${celula} text-align:right;">${custosCache[p.id].toFixed(2)}</td>
+              <td style="${celula}">${rep > 1 ? `⚠️ ${rep} produtos com este nome` : ""}</td>
+            </tr>`;
+        })
+        .join("")
+    : "";
+
   let ranking = Object.entries(produtosVendidos)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
@@ -3030,26 +3959,6 @@ function renderizarDashboardVendas(periodo = "total") {
     `).join("")
     : "<p>Nenhuma venda encontrada</p>";
 
-  let graficoHTML = ranking.map(item => {
-
-    let largura = item[1] * 20;
-
-    return `
-      <div style="margin:10px 0;">
-        <div style="font-size:14px;margin-bottom:4px;">
-          ${item[0]} (${item[1]})
-        </div>
-
-        <div style="
-          height:22px;
-          width:${largura}px;
-          background:linear-gradient(90deg,#7c3aed,#c084fc);
-          border-radius:6px;
-        "></div>
-      </div>
-    `;
-
-  }).join("");
 
   let box = document.getElementById("dashboardVendas");
 
@@ -3062,25 +3971,80 @@ function renderizarDashboardVendas(periodo = "total") {
 
     <p>⏳ Pedidos Pendentes: ${pedidosPendentes}</p>
 
-    <p>💰 Faturamento: R$ ${faturamento.toFixed(2)}</p>
+    <p>💰 Faturamento (sem frete): R$ ${receitaTotal.toFixed(2)}</p>
+
+    <p>🧾 Custo dos produtos: R$ ${custoTotal.toFixed(2)}</p>
+
+    <p style="font-weight:bold;">
+      📈 Lucro: R$ ${lucro.toFixed(2)}${receitaTotal > 0 ? ` (${margem.toFixed(1)}%)` : ""}
+    </p>
+
+    <p style="font-size:13px; color:#666;">
+      🚚 Frete recebido (repassado ao entregador): R$ ${freteTotal.toFixed(2)}
+      <br>🏷️ Custos cadastrados: ${custosCache ? qtdCustos : "indisponíveis"} • usados nos pedidos deste período: ${custosUsados.size}
+      ${pedidosCancelados > 0 ? `<br>❌ Cancelados: ${pedidosCancelados}` : ""}
+    </p>
+
+    ${avisoCusto ? `<p style="font-size:13px; color:#b45309;">${avisoCusto}</p>` : ""}
+
+    <details ${window.detalheCustoAberto ? "open" : ""} ontoggle="window.detalheCustoAberto = this.open" style="margin:10px 0;">
+      <summary style="cursor:pointer; font-size:14px;">🔎 Ver como o custo foi calculado</summary>
+
+      <div style="overflow-x:auto;">
+        <table style="border-collapse:collapse; font-size:13px; margin-top:8px; width:100%;">
+          <tr style="background:#f5f5f5;">
+            <th style="${celula} text-align:left;">Produto</th>
+            <th style="${celula}">Qtd</th>
+            <th style="${celula} text-align:right;">Custo un.</th>
+            <th style="${celula} text-align:right;">Custo total</th>
+            <th style="${celula} text-align:left;">Origem do custo</th>
+          </tr>
+          ${linhasDetalheHTML || `<tr><td colspan="5" style="${celula}">Nenhum item vendido neste período.</td></tr>`}
+          <tr>
+            <td colspan="3" style="${celula}"><b>Total</b></td>
+            <td style="${celula} text-align:right;"><b>${custoTotal.toFixed(2)}</b></td>
+            <td style="${celula}"></td>
+          </tr>
+        </table>
+
+        <p style="font-size:12px; color:#666;">
+          Custo total = custo unitário × quantidade, somado nos pedidos <b>concluídos</b> do período.
+          As variações (cor, tom...) de um produto são somadas no próprio produto e usam o mesmo custo.
+          "Gravado no pedido" é o custo guardado quando o pedido foi concluído;
+          "cadastro atual" é o custo do produto hoje; "sem custo" não entra na soma.
+        </p>
+      </div>
+    </details>
+
+    <details ${window.detalheCadastradosAberto ? "open" : ""} ontoggle="window.detalheCadastradosAberto = this.open" style="margin:10px 0;">
+      <summary style="cursor:pointer; font-size:14px;">🏷️ Ver custos cadastrados por produto</summary>
+
+      <div style="overflow-x:auto;">
+        <table style="border-collapse:collapse; font-size:13px; margin-top:8px; width:100%;">
+          <tr style="background:#f5f5f5;">
+            <th style="${celula} text-align:left;">Produto</th>
+            <th style="${celula} text-align:right;">Custo</th>
+            <th style="${celula} text-align:left;">Aviso</th>
+          </tr>
+          ${linhasCadastradosHTML || `<tr><td colspan="3" style="${celula}">Nenhum custo cadastrado.</td></tr>`}
+        </table>
+      </div>
+    </details>
 
     <h3 style="margin-top:20px;">
       🏆 Top 5 Produtos
     </h3>
 
     ${rankingHTML}
-
-    <h3 style="margin-top:24px;">
-      📈 Gráfico de vendas
-    </h3>
-
-    ${graficoHTML || "<p>Sem dados</p>"}
   `;
 }
 
 window.dashboardVendas = function (periodo = "total") {
 
   periodoDashboardAtual = periodo;
+
+  // Atualiza os custos (no máximo a cada 60 s) e redesenha quando chegarem
+  carregarCustos().then(() => renderizarDashboardVendas(periodoDashboardAtual));
 
   // Reaproveita os dados recebidos enquanto a consulta estiver ativa.
   if (unsubscribeDashboardVendas) {
@@ -3111,8 +4075,10 @@ window.exportarRelatorioCSV = async function () {
 
     const snapshot = await getDocs(pedidosConcluidosRef);
 
+    await carregarCustos();
+
     let linhas = [
-      ["Data", "Pagamento", "Entrega", "Total", "Itens"]
+      ["Data", "Pagamento", "Entrega", "Total", "Frete", "Custo", "Lucro", "Itens"]
     ];
 
     snapshot.forEach(docSnap => {
@@ -3129,11 +4095,16 @@ window.exportarRelatorioCSV = async function () {
         ? pedido.itens.map(i => `${i.nome} (${i.qtd})`).join(" | ")
         : "";
 
+      const fin = calcularPedidoFinanceiro(pedido);
+
       linhas.push([
         data,
         pedido.pagamento || "",
         pedido.entrega || "",
         pedido.total || 0,
+        fin.frete.toFixed(2),
+        fin.custo.toFixed(2),
+        (fin.receita - fin.custo).toFixed(2),
         itens
       ]);
     });
@@ -3207,8 +4178,8 @@ window.renderFiltrosCategoriaCliente = function () {
         style="
           padding:8px 12px;
           border-radius:999px;
-          border:1px solid ${ativo ? "#8b0000" : "#ccc"};
-          background:${ativo ? "#8b0000" : "#fff"};
+          border:1px solid ${ativo ? "#800000" : "#ccc"};
+          background:${ativo ? "#800000" : "#fff"};
           color:${ativo ? "#fff" : "#333"};
           cursor:pointer;
           font-weight:${ativo ? "bold" : "normal"};
@@ -3260,9 +4231,16 @@ window.filtrarProdutosCliente = function () {
   }
 };
 
+// Produtos na ordem em que os cartões foram desenhados no painel.
+// Salvar e remover usam esta lista, não a lista "ao vivo" (que pode mudar de ordem
+// se outra pessoa criar ou editar um produto com o painel aberto).
+let produtosNoPainel = [];
+
 window.renderSecaoProdutosAdmin = function () {
   let container = document.getElementById("adminConteudoPrincipal");
   if (!container) return;
+
+  produtosNoPainel = [...produtos];
 
   let categorias = [...new Set(
     produtos.flatMap(p => obterCategoriasProduto(p))
@@ -3322,13 +4300,29 @@ window.renderSecaoProdutosAdmin = function () {
           placeholder="Categorias adicionais (ex: Black Friday, Promoções)"
         >
         <input id="novo_preco" type="number" placeholder="Preço">
+        <input id="novo_custo" type="text" inputmode="decimal" placeholder="Custo (R$)" data-ok="1">
         <input id="novo_pasta" placeholder="Nome da pasta da imagem">
         <input id="novo_opcoes" placeholder="Opções (ex: Azul,Verde,Rosa)">
-        <input id="novo_imagem" placeholder="Imagem principal (ex: 1.jpg)">
+        <input id="novo_imagem" placeholder="Foto principal (ex: 1.jpg)">
+
+        <input id="novo_imagem2" placeholder="Foto 2 — opcional (ex: 2.jpg)">
+
+        <input id="novo_imagem3" placeholder="Foto 3 — opcional (ex: 3.jpg)">
+
+        <input id="novo_imagem4" placeholder="Foto 4 — opcional (ex: 4.jpg)">
+
+        <input id="novo_imagem5" placeholder="Foto 5 — opcional (ex: 5.jpg)">
+
+        <input id="novo_imagem6" placeholder="Foto 6 — opcional (ex: 6.jpg)">
 
         <label style="display:flex; align-items:center; gap:8px; margin-top:6px;">
           <input type="checkbox" id="novaPromocao">
-           Produto em promoção
+           Produto em oferta
+        </label>
+
+        <label style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+          <input type="checkbox" id="novoDestaque">
+          ⭐ Produto em destaque
         </label>
       </div>
 
@@ -3384,7 +4378,7 @@ window.renderSecaoProdutosAdmin = function () {
         "
       >
         <div style="
-          padding:14px;
+          padding:12px 14px;
           display:flex;
           justify-content:space-between;
           align-items:center;
@@ -3420,13 +4414,8 @@ window.renderSecaoProdutosAdmin = function () {
                   OCULTO
                 </span>`
           }
-        </b><br>
-            <span style="color:#666; font-size:14px;">
-              ${p.marca} • ${p.categoria || "Sem categoria"} • R$ ${Number(p.preco).toFixed(2)} • Ordem ${p.ordem ?? 999}
-            </span>
+        </b>
           </div>
-
-          <button type="button">Editar</button>
         </div>
 
         <div id="produtoDetalhes_${index}" style="display:none; padding:14px;">
@@ -3449,7 +4438,12 @@ window.renderSecaoProdutosAdmin = function () {
 
           <label style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
             <input type="checkbox" id="p_promocao_${index}" ${p.promocao ? "checked" : ""}>
-            Produto em promoção
+            Produto em oferta
+          </label>
+
+          <label style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+            <input type="checkbox" id="p_destaque_${index}" ${p.destaque ? "checked" : ""}>
+            ⭐ Produto em destaque
           </label>
 
           <label style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
@@ -3463,6 +4457,10 @@ window.renderSecaoProdutosAdmin = function () {
 
           Preço:<br>
             <input type="number" id="p_preco_${index}" value="${p.preco}" style="width:100%; margin-bottom:8px;"><br>
+
+            Custo (R$):<br>
+            <input type="text" inputmode="decimal" id="p_custo_${index}" data-id="${p.id}" data-ok="0"
+                   disabled placeholder="carregando..." style="width:100%; margin-bottom:8px;"><br>
 
             <label style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
               <input
@@ -3487,8 +4485,13 @@ window.renderSecaoProdutosAdmin = function () {
           Pasta:<br>
           <input id="p_pasta_${index}" value="${p.pasta}" style="width:100%; margin-bottom:8px;"><br>
 
-          Imagem:<br>
+          Foto principal (arquivo na pasta):<br>
           <input id="p_imagem_${index}" value="${p.imagem}" style="width:100%; margin-bottom:8px;"><br>
+
+          ${[2, 3, 4, 5, 6].map(n => `
+          Foto ${n} — opcional:<br>
+          <input id="p_imagem${n}_${index}" value="${p["imagem" + n] || ""}" placeholder="ex: ${n}.jpg" style="width:100%; margin-bottom:8px;"><br>
+          `).join("")}
 
           <div style="margin-top:8px;">
           <img
@@ -3544,6 +4547,8 @@ window.renderSecaoProdutosAdmin = function () {
   `;
 
   container.innerHTML = html;
+
+  preencherCustosAdmin();
 };
 
 window.categoriaFiltroAtual = "todos";
@@ -3683,21 +4688,6 @@ function mostrarHistoricoWhatsapp(pedido){
         },
 
         {
-            chave:"confirmado",
-            texto:"✔ Pagamento confirmado"
-        },
-
-        {
-            chave:"separacao",
-            texto:"📦 Em separação"
-        },
-
-        {
-            chave:"pronto",
-            texto:"📍 Pronto"
-        },
-
-        {
             chave:"concluido",
             texto:"✅ Concluído"
         },
@@ -3733,7 +4723,12 @@ function mostrarHistoricoWhatsapp(pedido){
 }
 
 window.buscarPedidosAdmin = function () {
-  window.filtrarPedidosAdmin(statusFiltroPedidosAtual);
+  // Aguarda uma pausa na digitação antes de atualizar a consulta do Firestore.
+  clearTimeout(buscaPedidosAdminTimer);
+
+  buscaPedidosAdminTimer = setTimeout(() => {
+    window.filtrarPedidosAdmin(statusFiltroPedidosAtual);
+  }, 300);
 };
 
 window.filtrarPedidosAdmin = function (statusFiltro = "todos") {
@@ -4062,9 +5057,21 @@ window.criarProduto = async function () {
     )
   ];
   let preco = parseFloat(document.getElementById("novo_preco").value);
+
+  const custoNovo = lerNumeroBR(document.getElementById("novo_custo")?.value);
+  if (Number.isNaN(custoNovo)) {
+    alert("Custo inválido. Use números, por exemplo 12,50.");
+    return;
+  }
   let pasta = document.getElementById("novo_pasta").value.trim() || "";
   let imagem = document.getElementById("novo_imagem").value.trim() || "";
+  let imagem2 = document.getElementById("novo_imagem2")?.value.trim() || "";
+  let imagem3 = document.getElementById("novo_imagem3")?.value.trim() || "";
+  let imagem4 = document.getElementById("novo_imagem4")?.value.trim() || "";
+  let imagem5 = document.getElementById("novo_imagem5")?.value.trim() || "";
+  let imagem6 = document.getElementById("novo_imagem6")?.value.trim() || "";
   let promocao = document.getElementById("novaPromocao").checked;
+  let destaque = document.getElementById("novoDestaque")?.checked || false;
 
   let opcoesTexto = document.getElementById("novo_opcoes").value.trim();
   let opcoes = opcoesTexto
@@ -4097,6 +5104,7 @@ window.criarProduto = async function () {
     categoria,
     categoriasAdicionais,
     promocao,
+    destaque,
     preco,
     ativo: true,
     liveAtivo: false,
@@ -4104,12 +5112,29 @@ window.criarProduto = async function () {
     ordem: 999,
     pasta,
     imagem,
+    imagem2,
+    imagem3,
+    imagem4,
+    imagem5,
+    imagem6,
     opcoes,
     estoque
   };
 
   try {
-    await addDoc(collection(db, "Produtos"), novo);
+    const novoDoc = await addDoc(collection(db, "Produtos"), novo);
+
+    if (custoNovo !== null) {
+      try {
+        await setDoc(doc(db, "Custos", novoDoc.id), {
+          custo: custoNovo,
+          atualizadoEm: serverTimestamp()
+        });
+      } catch (erroCusto) {
+        console.error("Erro ao salvar custo:", erroCusto);
+        alert("Produto criado, mas não consegui salvar o custo. Confira as regras do Firebase para a coleção Custos.");
+      }
+    }
     alert("Produto criado no Firebase!");
     window.fecharAdmin();
   } catch (erro) {
@@ -4121,7 +5146,7 @@ window.criarProduto = async function () {
 window.salvarEdicaoProdutos = async function () {
   try {
 
-    const produtosAtuais = [...produtos];
+    const produtosAtuais = produtosNoPainel.length ? [...produtosNoPainel] : [...produtos];
 
     // 2) Lê TODOS os dados da tela antes de começar a salvar
     const dadosAtualizados = produtosAtuais.map((p, index) => {
@@ -4140,6 +5165,7 @@ window.salvarEdicaoProdutos = async function () {
         )
       ];
       let promocao = document.getElementById(`p_promocao_${index}`)?.checked || false;
+      let destaque = document.getElementById(`p_destaque_${index}`)?.checked || false;
       let ativo =
         document.getElementById(`p_ativo_${index}`)?.checked ?? true;
       let liveAtivo =
@@ -4150,9 +5176,22 @@ window.salvarEdicaoProdutos = async function () {
           document.getElementById(`p_precoLive_${index}`)?.value || 0
         );
       let preco = parseFloat(document.getElementById(`p_preco_${index}`)?.value || 0);
+
+      // custo: undefined = campo indisponível (não altera nada)
+      const campoCusto = document.getElementById(`p_custo_${index}`);
+      const custoLido =
+        campoCusto && campoCusto.dataset.ok === "1"
+          ? lerNumeroBR(campoCusto.value)
+          : undefined;
+
       let ordem = parseInt(document.getElementById(`p_ordem_${index}`)?.value || 999);
       let pasta = document.getElementById(`p_pasta_${index}`)?.value.trim() || "";
       let imagem = document.getElementById(`p_imagem_${index}`)?.value.trim() || "";
+      let imagem2 = document.getElementById(`p_imagem2_${index}`)?.value.trim() || "";
+      let imagem3 = document.getElementById(`p_imagem3_${index}`)?.value.trim() || "";
+      let imagem4 = document.getElementById(`p_imagem4_${index}`)?.value.trim() || "";
+      let imagem5 = document.getElementById(`p_imagem5_${index}`)?.value.trim() || "";
+      let imagem6 = document.getElementById(`p_imagem6_${index}`)?.value.trim() || "";
       let opcoesTexto = document.getElementById(`p_opcoes_${index}`)?.value.trim() || "";
 
       let novasOpcoes = opcoesTexto
@@ -4180,6 +5219,7 @@ window.salvarEdicaoProdutos = async function () {
         categoria,
         categoriasAdicionais,
         promocao,
+        destaque,
         ativo,
         preco,
         liveAtivo,
@@ -4187,10 +5227,22 @@ window.salvarEdicaoProdutos = async function () {
         ordem,
         pasta,
         imagem,
+        imagem2,
+        imagem3,
+        imagem4,
+        imagem5,
+        imagem6,
+        custoLido,
         opcoes: novasOpcoes,
         estoque: novoEstoque
       };
     });
+
+    const custoInvalido = dadosAtualizados.find(d => Number.isNaN(d.custoLido));
+    if (custoInvalido) {
+      alert(`Custo inválido no produto "${custoInvalido.nome}". Use números, por exemplo 12,50.`);
+      return;
+    }
 
     // 3) Agora salva tudo
     for (const item of dadosAtualizados) {
@@ -4200,6 +5252,7 @@ window.salvarEdicaoProdutos = async function () {
         categoria: item.categoria,
         categoriasAdicionais: item.categoriasAdicionais,
         promocao: item.promocao,
+        destaque: item.destaque,
         ativo: item.ativo,
         preco: item.preco,
         liveAtivo: item.liveAtivo,
@@ -4207,9 +5260,32 @@ window.salvarEdicaoProdutos = async function () {
         ordem: item.ordem,
         pasta: item.pasta,
         imagem: item.imagem,
+        imagem2: item.imagem2,
+        imagem3: item.imagem3,
+        imagem4: item.imagem4,
+        imagem5: item.imagem5,
+        imagem6: item.imagem6,
         opcoes: item.opcoes,
         estoque: item.estoque
       });
+
+      // custo (coleção privada "Custos")
+      if (item.custoLido !== undefined && custosCache) {
+        const anterior = custosCache[item.id];
+
+        if (item.custoLido === null) {
+          if (anterior !== undefined) {
+            await deleteDoc(doc(db, "Custos", item.id));
+            delete custosCache[item.id];
+          }
+        } else if (item.custoLido !== anterior) {
+          await setDoc(doc(db, "Custos", item.id), {
+            custo: item.custoLido,
+            atualizadoEm: serverTimestamp()
+          });
+          custosCache[item.id] = item.custoLido;
+        }
+      }
 
     }
 
@@ -4225,7 +5301,7 @@ window.removerProduto = async function (index) {
   if (!confirmar) return;
 
   try {
-    let produtoId = produtos[index].id;
+    let produtoId = (produtosNoPainel[index] || produtos[index]).id;
     await deleteDoc(doc(db, "Produtos", produtoId));
     alert("Produto removido do Firebase!");
     // O onSnapshot já atualiza a lista automaticamente após a exclusão.
@@ -4252,10 +5328,6 @@ window.fecharAdmin = function () {
     window.painelAdmin.remove();
     window.painelAdmin = null;
   }
-};
-
-window.salvarAdmin = function () {
-  alert("O estoque ainda não está online nesta etapa.");
 };
 
 window.onload = async function () {
