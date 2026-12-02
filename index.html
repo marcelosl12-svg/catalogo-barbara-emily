@@ -154,6 +154,31 @@ header{
 .card .setaFoto.esq{left:6px}
 .card .setaFoto.dir{right:6px}
 
+/* BE SECRET ROOM */
+.secretBarra{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.secretBarra[hidden]{display:none}
+.secretBarra button{border:none;border-radius:999px;padding:9px 16px;cursor:pointer;font-weight:600}
+.secretBarra .secretEntrar{width:100%;background:var(--deep);color:#fff}
+.secretBarra .secretEntrar:hover{background:var(--accent)}
+.secretBarra.dentro{
+  background:linear-gradient(180deg,rgba(128,0,0,1),rgba(128,0,0,.88));
+  color:#fff;
+  padding:12px 16px;
+  border-radius:12px;
+}
+.secretBarra.dentro span{display:block;font-size:13px;opacity:.9}
+.secretBarra.dentro button{background:#fff;color:var(--deep)}
+
+.secretAviso{
+  margin:0 0 10px;
+  padding:10px 14px;
+  border-radius:10px;
+  background:var(--cream);
+  color:var(--deep);
+  font-size:14px;
+}
+.secretAviso[hidden]{display:none}
+
 /* TARJA DE OFERTA */
 .imgBox{position:relative;overflow:hidden;border-radius:8px}
 .fitaOferta{
@@ -447,6 +472,10 @@ select,textarea{
 <!-- PRODUTOS AUTOMÁTICOS -->
 
 <div class="catalogoTopo" id="catalogoTopo">
+  <div id="secretBarra" class="secretBarra" hidden></div>
+
+  <p id="secretAviso" class="secretAviso" role="status" hidden></p>
+
   <input
     id="buscaCliente"
     placeholder="🔍 Buscar produto..."
@@ -501,7 +530,7 @@ select,textarea{
     Via Uber flash (por conta do cliente)
   </option>
 
-  <==option value="loja">
+  <option value="loja">
     Entrega pela loja
   </option>
 </select>
@@ -580,6 +609,7 @@ import {
   updateDoc,
   deleteDoc,
   increment,
+  arrayUnion,
   doc,
   runTransaction,
   serverTimestamp,
@@ -634,6 +664,11 @@ let configLoja = {
     texto: "",
     corFundo: "#FFD700",
     corTexto: "#000000"
+  },
+
+  secretRoom: {
+    ativo: false,
+    codigoHash: ""
   },
 
   destaquesProdutos: {
@@ -836,6 +871,9 @@ function gerarProdutos() {
 
     if (p.ativo === false) return;
 
+    // dentro da Secret Room aparecem só os produtos marcados para ela
+    if (modoSecretRoom && p.secretRoom !== true) return;
+
     try {
 
       if (!p || !p.nome || p.preco == null) return;
@@ -888,6 +926,35 @@ function gerarProdutos() {
         `;
       }
 
+      const usaSecretNoCard =
+        modoSecretRoom && p.secretRoom === true && Number(p.precoSecret) > 0;
+
+      if (usaSecretNoCard) {
+        precoExibido = Number(p.precoSecret);
+
+        htmlPreco = `
+          <div style="
+            text-decoration:line-through;
+            color:#999;
+            font-size:14px;
+          ">
+            R$ ${Number(p.preco).toFixed(2)}
+          </div>
+
+          <div style="
+            color:#800000;
+            font-weight:bold;
+            font-size:22px;
+          ">
+            🔒 Por R$ ${precoExibido.toFixed(2)}
+          </div>
+        `;
+      }
+
+      const textoFita = usaSecretNoCard
+        ? "Secret Room"
+        : (p.promocao ? "Oferta especial" : "");
+
       const listaFotos = fotosDoProduto(p);
       const temGaleria = listaFotos.length > 1;
 
@@ -916,7 +983,7 @@ function gerarProdutos() {
           <div style="
             position:absolute;
             top:8px;
-            ${p.promocao ? "right:8px; justify-content:flex-end;" : "left:8px;"}
+            ${textoFita ? "right:8px; justify-content:flex-end;" : "left:8px;"}
             display:flex;
             flex-wrap:wrap;
             gap:5px;
@@ -954,7 +1021,7 @@ function gerarProdutos() {
               decoding="async"
               onerror="this.onerror=null;this.src='imagens/sem-imagem.jpg'">
 
-            ${p.promocao ? `<div class="fitaOferta"><span>Oferta especial</span></div>` : ""}
+            ${textoFita ? `<div class="fitaOferta"><span>${textoFita}</span></div>` : ""}
 
             ${tarjasHTML}
 
@@ -1094,6 +1161,13 @@ function renderDestaques() {
   if (!secao || !box) return;
 
   const cfg = configLoja.destaquesProdutos || {};
+
+  // dentro da Secret Room a área de destaques some
+  if (modoSecretRoom) {
+    secao.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
 
   const lista = produtos.filter(p =>
     p && p.destaque === true &&
@@ -1384,6 +1458,7 @@ function atualizarBannerAviso() {
   // também atualiza a faixa de destaque e os produtos em destaque
   atualizarHeroLoja();
   renderDestaques();
+  sincronizarSecretRoom();
 
   const banner = document.getElementById("bannerAviso");
 
@@ -1683,6 +1758,7 @@ function atualizarCarrinho() {
       <div class="cartItem">
         <div>
           ${item.nome}<br>
+          ${item.secret ? `<small style="color:#800000;">🔒 BE SECRET ROOM</small><br>` : ""}
           R$ ${Number(item.preco).toFixed(2)}
         </div>
 
@@ -1786,8 +1862,17 @@ window.addProduto = async function(produtoId, selectId) {
     ? `${produto.nome} – ${opcaoTexto}`
     : produto.nome;
 
+  // preço exclusivo só vale para quem está dentro da Secret Room
+  const usaSecret =
+    modoSecretRoom &&
+    produto.secretRoom === true &&
+    Number(produto.precoSecret) > 0;
+
   const itemExistente = carrinho.find(
-    item => item.nome === nomeFinal && item.produtoId === produtoId
+    item =>
+      item.nome === nomeFinal &&
+      item.produtoId === produtoId &&
+      Boolean(item.secret) === usaSecret
   );
 
   const produtoRef = doc(db, "Produtos", produtoId);
@@ -1878,8 +1963,9 @@ window.addProduto = async function(produtoId, selectId) {
     } else {
       let precoFinal = Number(produto.preco);
 
-      if (produtoPodeUsarPrecoLive(produto)) {
-        
+      if (usaSecret) {
+        precoFinal = Number(produto.precoSecret);
+      } else if (produtoPodeUsarPrecoLive(produto)) {
         precoFinal = Number(produto.precoLive);
       }
 
@@ -1889,11 +1975,14 @@ window.addProduto = async function(produtoId, selectId) {
         preco: precoFinal,
         qtd: 1,
         opcao: opcaoTexto,
-        promocao: produto.promocao || false,
+        promocao: produto.promocao || usaSecret,
+        secret: usaSecret,
         tempo: Date.now(),
         reservaId: novaReservaId
       });
     }
+
+    registrarAdicaoCarrinho(produto, usaSecret);
 
     atualizarCarrinho();
     salvarCarrinhoLocal();
@@ -2399,7 +2488,8 @@ async function salvarPedidoFirebaseComDesconto(
       opcao: item.opcao,
       preco: item.preco,
       qtd: item.qtd,
-      promocao: item.promocao || false
+      promocao: item.promocao || false,
+      secret: item.secret || false
     }));
 
     const docRef = await addDoc(collection(db, "Pedidos"), {
@@ -3037,6 +3127,7 @@ window.abrirAdmin = function () {
       <button onclick="mostrarSecaoAdmin('dashboard')">Dashboard</button>
       <button onclick="mostrarSecaoAdmin('produtos')">Produtos</button>
       <button onclick="mostrarSecaoAdmin('pedidos')">Pedidos</button>
+      <button onclick="mostrarSecaoAdmin('secret')">🔒 Secret Room</button>
     </div>
 
     <div id="adminConteudoPrincipal" style="
@@ -3057,6 +3148,8 @@ window.mostrarSecaoAdmin = function (secao) {
   let container = document.getElementById("adminConteudoPrincipal");
   if (!container) return;
 
+  window.abaAdminAtual = secao;
+
   // Encerra a escuta do Dashboard ao abrir outra seção do painel.
   if (secao !== "dashboard" && unsubscribeDashboardVendas) {
     unsubscribeDashboardVendas();
@@ -3070,6 +3163,8 @@ window.mostrarSecaoAdmin = function (secao) {
     window.renderSecaoProdutosAdmin();
   } else if (secao === "pedidos") {
     window.renderSecaoPedidosAdmin();
+  } else if (secao === "secret") {
+    window.renderSecaoSecretAdmin();
   }
 
   // trocar de aba sempre começa no topo
@@ -3163,6 +3258,32 @@ window.renderDashboardAdmin = function () {
 
       <label>Cor do texto</label>
       <input type="color" id="bannerCorTexto">
+
+      <hr style="margin:18px 0;">
+
+      <h4 style="margin:0 0 8px;">🔒 BE SECRET ROOM</h4>
+
+      <label style="display:block;margin-top:10px;">
+        <input type="checkbox" id="secretAtivoAdmin">
+        Ativar a BE SECRET ROOM
+      </label>
+
+      <label style="display:block; margin-top:10px;">
+        Código geral (opcional) — qualquer pessoa que souber o código entra. Para controlar quem entra, use os códigos individuais na aba "🔒 Secret Room":
+        <input type="text" id="secretCodigoAdmin" maxlength="30" autocomplete="off"
+               placeholder="mínimo 4 caracteres, sem espaços" style="width:100%; margin-top:6px;">
+      </label>
+
+      <p id="secretCodigoStatusAdmin" style="font-size:13px; color:#666; margin:8px 0 0;"></p>
+
+      <label style="display:block; margin-top:6px; font-size:14px;">
+        <input type="checkbox" id="secretRemoverGeralAdmin">
+        Remover o código geral ao salvar
+      </label>
+
+      <p style="font-size:13px; color:#666; margin:8px 0 0;">
+        Para escolher os produtos e o preço exclusivo, use "🔒 Produto na BE SECRET ROOM" na edição de cada produto.
+      </p>
 
       <hr style="margin:18px 0;">
 
@@ -3274,6 +3395,13 @@ window.renderDashboardAdmin = function () {
   document.getElementById("destaquesTituloAdmin").value =
     configLoja.destaquesProdutos?.titulo ?? "Produtos em destaque";
 
+  document.getElementById("secretAtivoAdmin").checked =
+    configLoja.secretRoom?.ativo === true;
+  document.getElementById("secretCodigoStatusAdmin").textContent =
+    configLoja.secretRoom?.codigoHash
+      ? "Código geral definido ✔ (por segurança ele não é exibido; digite um novo para trocar)."
+      : "Sem código geral: entram só os códigos individuais.";
+
   document.getElementById("heroAtivoAdmin").checked =
     configLoja.destaque?.ativo !== false;
   document.getElementById("heroTituloAdmin").value =
@@ -3342,6 +3470,28 @@ window.salvarConfigLoja = async function () {
       return;
     }
 
+    const secretAtivo = document.getElementById("secretAtivoAdmin").checked;
+    const secretCodigoNovo = document.getElementById("secretCodigoAdmin").value.trim();
+    let secretHash = configLoja.secretRoom?.codigoHash || "";
+
+    if (secretCodigoNovo) {
+      if (secretCodigoNovo.length < 4 || /\s/.test(secretCodigoNovo)) {
+        alert("O código da BE SECRET ROOM precisa ter pelo menos 4 caracteres e não pode ter espaços.");
+        return;
+      }
+
+      secretHash = await hashCodigoSecret(secretCodigoNovo);
+
+      if (!secretHash) {
+        alert("Não foi possível criar o código neste navegador (precisa de conexão segura, https).");
+        return;
+      }
+    }
+
+    if (!secretCodigoNovo && document.getElementById("secretRemoverGeralAdmin")?.checked) {
+      secretHash = "";
+    }
+
     const heroImagemAtiva =
       document.getElementById("heroImagemAtivaAdmin").checked;
     const heroImagemFinal = heroImagemPendente !== null
@@ -3369,6 +3519,8 @@ window.salvarConfigLoja = async function () {
       corTexto: document.getElementById("bannerCorTexto").value,
       pulsar: document.getElementById("bannerPulsar").checked
     };
+
+    configLoja.secretRoom = { ativo: secretAtivo, codigoHash: secretHash };
 
     configLoja.destaquesProdutos = {
       ativo: document.getElementById("destaquesAtivoAdmin").checked,
@@ -3421,6 +3573,14 @@ window.salvarConfigLoja = async function () {
     );
 
     console.log("SALVOU NO FIREBASE");
+
+    document.getElementById("secretCodigoAdmin").value = "";
+    document.getElementById("secretRemoverGeralAdmin").checked = false;
+    document.getElementById("secretCodigoStatusAdmin").textContent =
+      secretHash
+        ? "Código geral definido ✔ (por segurança ele não é exibido; digite um novo para trocar)."
+        : "Sem código geral: entram só os códigos individuais.";
+    sincronizarSecretRoom();
 
     heroImagemPendente = null;
     const statusImg = document.getElementById("heroImagemStatusAdmin");
@@ -3670,6 +3830,727 @@ async function preencherCustosAdmin() {
     campo.placeholder = "0,00";
   });
 }
+
+// ===== ESTATÍSTICAS (visitas e intenção de compra) =====
+// Um documento por dia em "Estatisticas": {dia, visitas, visitantes, carrinho:{id:qtd}, nomes:{id:nome}}
+let estatisticasCache = null;       // null = ainda não lida ou indisponível
+let estatisticasCarregando = false;
+let estatisticasCarregadoEm = 0;
+
+function chaveDiaEstatistica(data = new Date()) {
+  const a = data.getFullYear();
+  const m = String(data.getMonth() + 1).padStart(2, "0");
+  const d = String(data.getDate()).padStart(2, "0");
+  return `${a}-${m}-${d}`;
+}
+
+// Nunca atrapalha o cliente: qualquer falha é ignorada. Visitas do admin logado não contam.
+async function registrarEstatistica(dados) {
+  try {
+    if (auth.currentUser) return;
+
+    const dia = chaveDiaEstatistica();
+    await setDoc(doc(db, "Estatisticas", dia), { ...dados, dia }, { merge: true });
+  } catch (erro) {
+    console.warn("Estatística não registrada:", erro);
+  }
+}
+
+function registrarVisitaDoCatalogo() {
+  const parar = onAuthStateChanged(auth, (usuario) => {
+    parar();
+    if (usuario) return;
+
+    try {
+      const hoje = chaveDiaEstatistica();
+      const dados = {};
+
+      if (!sessionStorage.getItem("be_visita_sessao")) {
+        sessionStorage.setItem("be_visita_sessao", "1");
+        dados.visitas = increment(1);
+      }
+
+      if (localStorage.getItem("be_visitante_dia") !== hoje) {
+        localStorage.setItem("be_visitante_dia", hoje);
+        dados.visitantes = increment(1);
+      }
+
+      if (Object.keys(dados).length > 0) registrarEstatistica(dados);
+    } catch (erro) {
+      console.warn("Visita não registrada:", erro);
+    }
+  });
+}
+
+function registrarAdicaoCarrinho(produto, naSecret) {
+  registrarEstatistica({
+    carrinho: { [produto.id]: increment(1) },
+    nomes: { [produto.id]: produto.nome || "Produto" },
+    ...(naSecret ? { adicoesSecret: increment(1) } : {})
+  });
+}
+
+async function carregarEstatisticas(forcar = false) {
+  if (!forcar && estatisticasCache && Date.now() - estatisticasCarregadoEm < 60000) {
+    return true;
+  }
+
+  estatisticasCarregando = true;
+
+  try {
+    const snap = await getDocs(collection(db, "Estatisticas"));
+    estatisticasCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    estatisticasCarregadoEm = Date.now();
+    return true;
+  } catch (erro) {
+    console.error("Estatísticas indisponíveis:", erro);
+    estatisticasCache = null;
+    return false;
+  } finally {
+    estatisticasCarregando = false;
+  }
+}
+
+function resumirEstatisticas(periodo) {
+  const hoje = chaveDiaEstatistica();
+  let minimo = "";
+
+  if (periodo === "7dias" || periodo === "30dias") {
+    const limite = new Date();
+    limite.setDate(limite.getDate() - (periodo === "7dias" ? 7 : 30));
+    minimo = chaveDiaEstatistica(limite);
+  }
+
+  const r = {
+    visitas: 0, visitantes: 0, adicoes: 0,
+    acessosSecret: 0, adicoesSecret: 0, produtos: {}
+  };
+
+  (estatisticasCache || []).forEach(d => {
+    const dia = d.dia || d.id;
+
+    if (periodo === "hoje" && dia !== hoje) return;
+    if (minimo && dia < minimo) return;
+
+    r.visitas += Number(d.visitas || 0);
+    r.visitantes += Number(d.visitantes || 0);
+    r.acessosSecret += Number(d.acessosSecret || 0);
+    r.adicoesSecret += Number(d.adicoesSecret || 0);
+
+    Object.entries(d.carrinho || {}).forEach(([id, qtd]) => {
+      const n = Number(qtd) || 0;
+      r.adicoes += n;
+
+      const reg = r.produtos[id] || { qtd: 0, nome: "" };
+      reg.qtd += n;
+      reg.nome = (d.nomes && d.nomes[id]) || reg.nome;
+      r.produtos[id] = reg;
+    });
+  });
+
+  return r;
+}
+
+function htmlEstatisticasDashboard(periodo) {
+  const titulo = `<h3 style="margin-top:24px;">👀 Visitas e intenção de compra</h3>`;
+
+  if (estatisticasCache === null) {
+    return titulo + `<p style="font-size:13px; color:#b45309;">${
+      estatisticasCarregando
+        ? "⏳ Carregando visitas..."
+        : "⚠️ Não consegui ler as estatísticas. Confira as regras do Firebase para a coleção Estatisticas."
+    }</p>`;
+  }
+
+  const r = resumirEstatisticas(periodo);
+
+  const ranking = Object.entries(r.produtos)
+    .map(([id, v]) => ({
+      nome: produtos.find(p => p.id === id)?.nome || v.nome || "Produto removido",
+      qtd: v.qtd
+    }))
+    .sort((a, b) => b.qtd - a.qtd)
+    .slice(0, 10);
+
+  const linhas = ranking.length
+    ? ranking.map((x, i) =>
+        `<div>${i + 1}º ${escaparHtmlPainel(x.nome)} — ${x.qtd} ${x.qtd === 1 ? "vez" : "vezes"}</div>`
+      ).join("")
+    : `<div style="color:#666;">Nenhum produto adicionado ao carrinho neste período.</div>`;
+
+  const linhaSecret = (secretRoomAtiva() || r.acessosSecret || r.adicoesSecret)
+    ? `<p>🔒 BE SECRET ROOM: <b>${r.acessosSecret}</b> acessos • <b>${r.adicoesSecret}</b> adições ao carrinho</p>`
+    : "";
+
+  return `
+    ${titulo}
+    <p>Visitas ao catálogo: <b>${r.visitas}</b> (${r.visitantes} aparelhos diferentes)</p>
+    <p>Produtos adicionados ao carrinho: <b>${r.adicoes}</b></p>
+    ${linhaSecret}
+    <p style="margin-bottom:4px;"><b>Mais adicionados ao carrinho</b></p>
+    ${linhas}
+    <p style="font-size:12px; color:#666;">
+      Uma visita é contada por sessão do navegador. Suas visitas e testes com o painel logado não entram na conta.
+    </p>
+  `;
+}
+
+// ===== BE SECRET ROOM =====
+// Entrada por (1) código geral opcional, guardado só como "hash" na configuração da loja, ou
+// (2) códigos individuais da coleção "CodigosSecret": validade, limite de aparelhos e revogação.
+let modoSecretRoom = false;   // o cliente está vendo a sala
+let secretLiberado = false;   // este aparelho tem acesso válido
+
+const TAMANHO_CODIGO_SECRET = 8;
+const ALFABETO_CODIGO_SECRET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // sem 0, O, 1, I
+
+function secretRoomAtiva() {
+  return configLoja.secretRoom?.ativo === true;
+}
+
+async function hashCodigoSecret(texto) {
+  if (!window.crypto || !crypto.subtle) return "";
+
+  const normal = String(texto || "").trim().toUpperCase().replace(/\s+/g, "");
+  const dados = new TextEncoder().encode("BE-SECRET-ROOM|" + normal);
+  const resumo = await crypto.subtle.digest("SHA-256", dados);
+
+  return [...new Uint8Array(resumo)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function normalizarCodigoSecret(texto) {
+  return String(texto || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function formatarCodigoSecret(codigo) {
+  return `${codigo.slice(0, 4)}-${codigo.slice(4)}`;
+}
+
+function gerarTextoAleatorio(tamanho) {
+  const bytes = new Uint8Array(tamanho);
+  crypto.getRandomValues(bytes);   // 256 é múltiplo de 32: todas as letras têm a mesma chance
+  return [...bytes].map(b => ALFABETO_CODIGO_SECRET[b % ALFABETO_CODIGO_SECRET.length]).join("");
+}
+
+// Identifica este navegador (para limitar quantos aparelhos usam um código)
+function idAparelhoSecret() {
+  try {
+    let id = localStorage.getItem("be_aparelho_id");
+    if (!id) {
+      id = gerarTextoAleatorio(16);
+      localStorage.setItem("be_aparelho_id", id);
+    }
+    return id;
+  } catch (e) {
+    return "";
+  }
+}
+
+function lerAcessoSecret() {
+  try { return JSON.parse(localStorage.getItem("be_secret_acesso") || "null"); } catch (e) { return null; }
+}
+
+function guardarAcessoSecret(acesso) {
+  try { localStorage.setItem("be_secret_acesso", JSON.stringify(acesso)); } catch (e) { /* ignora */ }
+}
+
+function limparAcessoSecret() {
+  try { localStorage.removeItem("be_secret_acesso"); } catch (e) { /* ignora */ }
+}
+
+function acessoSecretVale(acesso) {
+  if (!secretRoomAtiva() || !acesso) return false;
+
+  if (acesso.tipo === "geral") {
+    const hash = configLoja.secretRoom?.codigoHash || "";
+    return Boolean(hash) && acesso.hash === hash;
+  }
+
+  if (acesso.tipo === "individual") {
+    return Number(acesso.expira) > Date.now();
+  }
+
+  return false;
+}
+
+// Confere um código individual no banco. Com registrar=true, anota este aparelho no código.
+async function validarCodigoIndividual(codigo, registrar) {
+  try {
+    const ref = doc(db, "CodigosSecret", codigo);
+    const snap = await getDoc(ref);
+
+    if (!snap.exists()) return { ok: false, motivo: "inexistente" };
+
+    const d = snap.data();
+
+    if (d.revogado === true) return { ok: false, motivo: "revogado" };
+
+    const expira = d.expiraEm && d.expiraEm.toDate ? d.expiraEm.toDate() : null;
+    if (!expira || expira.getTime() <= Date.now()) return { ok: false, motivo: "expirado" };
+
+    const aparelhos = Array.isArray(d.aparelhos) ? d.aparelhos : [];
+    const meu = idAparelhoSecret();
+    if (!meu) return { ok: false, motivo: "erro" };
+
+    const jaRegistrado = aparelhos.includes(meu);
+
+    if (!jaRegistrado && aparelhos.length >= Number(d.maxAparelhos || 1)) {
+      return { ok: false, motivo: "aparelhos" };
+    }
+
+    if (registrar) {
+      await updateDoc(ref, {
+        aparelhos: arrayUnion(meu),
+        usos: increment(1),
+        ultimoUso: serverTimestamp()
+      });
+    }
+
+    return { ok: true, expiraEm: expira, nome: d.nome || "" };
+  } catch (erro) {
+    console.warn("Não foi possível conferir o código:", erro);
+    return { ok: false, motivo: "erro" };
+  }
+}
+
+let avisoSecretTimer = null;
+
+function mostrarAvisoSecret(texto) {
+  const el = document.getElementById("secretAviso");
+  if (!el) return;
+
+  el.textContent = texto;
+  el.hidden = false;
+
+  clearTimeout(avisoSecretTimer);
+  avisoSecretTimer = setTimeout(() => { el.hidden = true; }, 8000);
+}
+
+function rolarParaCatalogo() {
+  document.getElementById("catalogoTopo")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function atualizarBarraSecret() {
+  const barra = document.getElementById("secretBarra");
+  if (!barra) return;
+
+  if (!secretLiberado) {
+    barra.hidden = true;
+    barra.innerHTML = "";
+    return;
+  }
+
+  barra.hidden = false;
+
+  if (modoSecretRoom) {
+    barra.className = "secretBarra dentro";
+    barra.innerHTML = `
+      <div>
+        <b>🔒 BE SECRET ROOM</b>
+        <span>Preços exclusivos para você</span>
+      </div>
+      <button type="button" onclick="sairSecretRoom()">← Voltar ao catálogo</button>
+    `;
+  } else {
+    barra.className = "secretBarra";
+    barra.innerHTML = `
+      <button type="button" class="secretEntrar" onclick="entrarSecretRoom()">
+        🔒 Entrar na BE SECRET ROOM
+      </button>
+    `;
+  }
+}
+
+function atualizarVisaoCatalogo() {
+  categoriaFiltroCliente = "todos";
+  gerarProdutos();
+  window.filtrarCategoriaCliente("todos");
+  atualizarBarraSecret();
+}
+
+window.entrarSecretRoom = function () {
+  if (!secretLiberado) return;
+  modoSecretRoom = true;
+  atualizarVisaoCatalogo();
+  rolarParaCatalogo();
+};
+
+window.sairSecretRoom = function () {
+  modoSecretRoom = false;
+  atualizarVisaoCatalogo();
+  rolarParaCatalogo();
+};
+
+// Confere se o acesso guardado neste aparelho ainda vale
+function sincronizarSecretRoom() {
+  secretLiberado = acessoSecretVale(lerAcessoSecret());
+
+  if (!secretLiberado && modoSecretRoom) {
+    modoSecretRoom = false;
+    atualizarVisaoCatalogo();
+    return;
+  }
+
+  atualizarBarraSecret();
+}
+
+function concederAcessoSecret(acesso) {
+  const jaLiberado = secretLiberado;
+
+  guardarAcessoSecret(acesso);
+  secretLiberado = true;
+  modoSecretRoom = true;
+
+  const busca = document.getElementById("buscaCliente");
+  if (busca) busca.value = "";
+
+  atualizarVisaoCatalogo();
+  rolarParaCatalogo();
+
+  if (!jaLiberado) registrarEstatistica({ acessosSecret: increment(1) });
+}
+
+const codigosSecretTentados = new Set();
+
+// O cliente digita o código na barra de pesquisa (ou chega por um link ?sala=CODIGO)
+async function tentarCodigoSecret(texto, explicito = false) {
+  const digitado = String(texto || "").trim();
+  const norm = normalizarCodigoSecret(digitado);
+
+  if (norm.length < 4) {
+    if (explicito) mostrarAvisoSecret("Código inválido.");
+    return false;
+  }
+
+  if (!secretRoomAtiva()) {
+    if (explicito) mostrarAvisoSecret("A BE SECRET ROOM não está disponível no momento.");
+    return false;
+  }
+
+  const mudou = () =>
+    !explicito && (document.getElementById("buscaCliente")?.value || "").trim() !== digitado;
+
+  // 1) código geral (opcional)
+  const hashGeral = configLoja.secretRoom?.codigoHash || "";
+
+  if (hashGeral) {
+    const hash = await hashCodigoSecret(digitado);
+
+    if (hash && hash === hashGeral) {
+      if (mudou()) return false;
+      concederAcessoSecret({ tipo: "geral", hash });
+      return true;
+    }
+  }
+
+  // 2) código individual
+  if (norm.length !== TAMANHO_CODIGO_SECRET) {
+    if (explicito) mostrarAvisoSecret("Código inválido.");
+    return false;
+  }
+
+  if (!explicito && codigosSecretTentados.has(norm)) return false;
+  codigosSecretTentados.add(norm);
+
+  const r = await validarCodigoIndividual(norm, true);
+
+  if (r.ok) {
+    concederAcessoSecret({ tipo: "individual", codigo: norm, expira: r.expiraEm.getTime() });
+    return true;
+  }
+
+  if (r.motivo === "erro") codigosSecretTentados.delete(norm);
+
+  if (r.motivo === "expirado") {
+    mostrarAvisoSecret("🔒 Este código expirou. Fale com a loja para receber um novo.");
+  } else if (r.motivo === "revogado") {
+    mostrarAvisoSecret("🔒 Este código não está mais ativo.");
+  } else if (r.motivo === "aparelhos") {
+    mostrarAvisoSecret("🔒 Este código já atingiu o limite de aparelhos.");
+  } else if (explicito) {
+    mostrarAvisoSecret(
+      r.motivo === "erro"
+        ? "Não foi possível conferir o código agora. Tente de novo."
+        : "Código inválido."
+    );
+  }
+
+  return false;
+}
+
+// Acesso individual guardado: confirma no banco se continua valendo (revogado, expirado...)
+async function revalidarAcessoSecret() {
+  const acesso = lerAcessoSecret();
+  if (!acesso || acesso.tipo !== "individual" || !secretRoomAtiva()) return;
+
+  const r = await validarCodigoIndividual(acesso.codigo, false);
+
+  if (r.ok) {
+    acesso.expira = r.expiraEm.getTime();
+    guardarAcessoSecret(acesso);
+    return;
+  }
+
+  // erro de rede ou permissão não tira o acesso de ninguém
+  if (r.motivo === "erro") return;
+
+  limparAcessoSecret();
+  sincronizarSecretRoom();
+}
+
+// Roda ao abrir a loja: link com código (?sala=...) ou revalidação do acesso guardado
+async function iniciarSecretRoomDoCliente() {
+  let codigoLink = null;
+
+  try {
+    const params = new URLSearchParams(location.search);
+    codigoLink = params.get("sala");
+
+    if (codigoLink !== null) {
+      params.delete("sala");   // tira o código do endereço
+      const resto = params.toString();
+      history.replaceState(null, "", location.pathname + (resto ? "?" + resto : "") + location.hash);
+    }
+  } catch (e) { /* ignora */ }
+
+  if (codigoLink) {
+    await tentarCodigoSecret(codigoLink, true);
+    return;
+  }
+
+  revalidarAcessoSecret();
+}
+
+// ----- painel admin: códigos individuais -----
+let codigosSecretAdmin = [];
+
+function statusCodigoSecret(d) {
+  const expira = d.expiraEm && d.expiraEm.toDate ? d.expiraEm.toDate() : null;
+  const dataTexto = expira ? expira.toLocaleDateString("pt-BR") : "?";
+
+  if (d.revogado === true) return { texto: "⛔ Revogado", cor: "#991b1b" };
+
+  if (!expira || expira.getTime() <= Date.now()) {
+    return { texto: `⌛ Expirado em ${dataTexto}`, cor: "#6b7280" };
+  }
+
+  const dias = Math.ceil((expira.getTime() - Date.now()) / 86400000);
+  return {
+    texto: `✅ Ativo — válido até ${dataTexto} (${dias} ${dias === 1 ? "dia" : "dias"})`,
+    cor: "#166534"
+  };
+}
+
+function montarMensagemSecret(d) {
+  const link = `${location.origin}${location.pathname}?sala=${d.id}`;
+  const expira = d.expiraEm && d.expiraEm.toDate ? d.expiraEm.toDate() : null;
+  const ate = expira ? ` Válido até ${expira.toLocaleDateString("pt-BR")}.` : "";
+
+  return (
+    "Olá! 🎁 Você ganhou acesso à BE SECRET ROOM, com preços exclusivos.\n" +
+    `Entre pelo link: ${link}\n` +
+    `Ou digite o código ${formatarCodigoSecret(d.id)} na barra de busca do catálogo.${ate}`
+  );
+}
+
+async function copiarTextoAdmin(texto, aviso) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    alert(aviso);
+  } catch (e) {
+    prompt("Copie o texto abaixo:", texto);
+  }
+}
+
+window.copiarMensagemSecretAdmin = function (id) {
+  const d = codigosSecretAdmin.find(x => x.id === id);
+  if (d) copiarTextoAdmin(montarMensagemSecret(d), "Mensagem copiada! É só colar no WhatsApp.");
+};
+
+window.copiarLinkSecretAdmin = function (id) {
+  copiarTextoAdmin(`${location.origin}${location.pathname}?sala=${id}`, "Link copiado!");
+};
+
+window.criarCodigoSecretAdmin = async function () {
+  const nome = (document.getElementById("secretNovoNome")?.value || "").trim();
+  const dias = Number(document.getElementById("secretNovoDias")?.value || 7);
+  const maxAparelhos = Number(document.getElementById("secretNovoAparelhos")?.value || 2);
+
+  let id = "";
+
+  try {
+    for (let t = 0; t < 5 && !id; t++) {
+      const candidato = gerarTextoAleatorio(TAMANHO_CODIGO_SECRET);
+      const existe = await getDoc(doc(db, "CodigosSecret", candidato));
+      if (!existe.exists()) id = candidato;
+    }
+
+    if (!id) throw new Error("Não achei um código livre.");
+
+    const expira = new Date(Date.now() + dias * 86400000);
+    expira.setHours(23, 59, 59, 999);   // vale até o fim do último dia
+
+    await setDoc(doc(db, "CodigosSecret", id), {
+      nome,
+      criadoEm: serverTimestamp(),
+      expiraEm: expira,
+      validadeDias: dias,
+      maxAparelhos,
+      aparelhos: [],
+      usos: 0,
+      revogado: false
+    });
+  } catch (erro) {
+    console.error("Erro ao criar código:", erro);
+    alert("Não foi possível criar o código. Confira as regras do Firebase para a coleção CodigosSecret.");
+    return;
+  }
+
+  await window.renderSecaoSecretAdmin(id);
+};
+
+window.alternarCodigoSecretAdmin = async function (id) {
+  const d = codigosSecretAdmin.find(x => x.id === id);
+  if (!d) return;
+
+  try {
+    await updateDoc(doc(db, "CodigosSecret", id), { revogado: d.revogado !== true });
+  } catch (erro) {
+    console.error(erro);
+    alert("Não foi possível atualizar o código.");
+    return;
+  }
+
+  await window.renderSecaoSecretAdmin();
+};
+
+window.apagarCodigoSecretAdmin = async function (id) {
+  if (!confirm("Apagar este código? Quem estiver com ele perde o acesso na próxima vez que abrir a loja.")) return;
+
+  try {
+    await deleteDoc(doc(db, "CodigosSecret", id));
+  } catch (erro) {
+    console.error(erro);
+    alert("Não foi possível apagar o código.");
+    return;
+  }
+
+  await window.renderSecaoSecretAdmin();
+};
+
+window.renderSecaoSecretAdmin = async function (idNovo) {
+  const container = document.getElementById("adminConteudoPrincipal");
+  if (!container) return;
+
+  container.innerHTML = `
+    <h2 style="margin-top:0;">🔒 BE SECRET ROOM — códigos individuais</h2>
+    <p>Carregando...</p>
+  `;
+
+  let lista = [];
+  let falhou = false;
+
+  try {
+    const snap = await getDocs(query(collection(db, "CodigosSecret"), orderBy("criadoEm", "desc")));
+    lista = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch (erro) {
+    console.error("Erro ao listar códigos:", erro);
+    falhou = true;
+  }
+
+  // se o admin trocou de aba enquanto carregava, não desenha por cima
+  if (window.abaAdminAtual !== "secret") return;
+
+  codigosSecretAdmin = lista;
+
+  const opcoes = (valores, padrao, sufixo) =>
+    valores.map(v => `<option value="${v}" ${v === padrao ? "selected" : ""}>${v} ${sufixo(v)}</option>`).join("");
+
+  const cartaoNovo = idNovo
+    ? (() => {
+        const d = lista.find(x => x.id === idNovo);
+        if (!d) return "";
+        return `
+          <div style="background:#ecfdf5; border:1px solid #86efac; border-radius:10px; padding:14px; margin:12px 0;">
+            <b>✅ Código criado: ${formatarCodigoSecret(d.id)}</b>
+            <div style="margin-top:8px;">
+              <button type="button" onclick="copiarMensagemSecretAdmin('${d.id}')">📋 Copiar mensagem pronta</button>
+              <button type="button" onclick="copiarLinkSecretAdmin('${d.id}')">🔗 Copiar link</button>
+            </div>
+          </div>`;
+      })()
+    : "";
+
+  const itens = lista.map(d => {
+    const st = statusCodigoSecret(d);
+    const aparelhos = Array.isArray(d.aparelhos) ? d.aparelhos.length : 0;
+    const ultimo = d.ultimoUso && d.ultimoUso.toDate
+      ? d.ultimoUso.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+      : "ainda não usado";
+
+    return `
+      <div style="border:1px solid #ddd; border-radius:10px; padding:12px 14px; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <b style="font-family:monospace; font-size:16px;">${formatarCodigoSecret(d.id)}</b>
+          <span style="color:${st.cor}; font-weight:600;">${st.texto}</span>
+        </div>
+
+        <div style="margin-top:6px;">${d.nome ? escaparHtmlPainel(d.nome) : "<i>sem nome</i>"}</div>
+
+        <div style="color:#666; font-size:13px; margin-top:4px;">
+          Aparelhos: ${aparelhos}/${Number(d.maxAparelhos || 1)}
+          • Usos: ${Number(d.usos || 0)}
+          • Último uso: ${ultimo}
+        </div>
+
+        <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" onclick="copiarMensagemSecretAdmin('${d.id}')">📋 Copiar mensagem</button>
+          <button type="button" onclick="copiarLinkSecretAdmin('${d.id}')">🔗 Copiar link</button>
+          <button type="button" onclick="alternarCodigoSecretAdmin('${d.id}')">
+            ${d.revogado === true ? "♻️ Reativar" : "⛔ Revogar"}
+          </button>
+          <button type="button" onclick="apagarCodigoSecretAdmin('${d.id}')">🗑️ Apagar</button>
+        </div>
+      </div>`;
+  }).join("");
+
+  container.innerHTML = `
+    <h2 style="margin-top:0;">🔒 BE SECRET ROOM — códigos individuais</h2>
+
+    <p style="color:#555; font-size:14px;">
+      ${secretRoomAtiva()
+        ? "✅ A sala está ativada."
+        : "⚠️ A sala está desativada. Ative em Dashboard → configurações → BE SECRET ROOM."}
+    </p>
+
+    <div style="border:1px solid #ddd; border-radius:10px; padding:14px; margin:12px 0; display:grid; gap:10px; max-width:520px;">
+      <b>Gerar novo código</b>
+
+      <input id="secretNovoNome" maxlength="60"
+             placeholder="Para quem é? (ex: Maria — indicou a Ana)">
+
+      <label>Validade:
+        <select id="secretNovoDias">
+          ${opcoes([1, 3, 7, 15, 30], 7, v => (v === 1 ? "dia" : "dias"))}
+        </select>
+      </label>
+
+      <label>Aparelhos que podem usar o código:
+        <select id="secretNovoAparelhos">
+          ${opcoes([1, 2, 3, 5], 2, v => (v === 1 ? "aparelho" : "aparelhos"))}
+        </select>
+      </label>
+
+      <button type="button" onclick="criarCodigoSecretAdmin()">➕ Gerar código</button>
+    </div>
+
+    ${cartaoNovo}
+
+    ${falhou
+      ? `<p style="color:#b45309;">⚠️ Não consegui ler os códigos. Confira as regras do Firebase para a coleção CodigosSecret.</p>`
+      : (itens || `<p style="color:#666;">Nenhum código criado ainda.</p>`)}
+  `;
+};
 
 let unsubscribeDashboardVendas = null;
 let pedidosDashboardCache = [];
@@ -3921,6 +4802,8 @@ function renderizarDashboardVendas(periodo = "total") {
     </h3>
 
     ${rankingHTML}
+
+    ${htmlEstatisticasDashboard(periodo)}
   `;
 }
 
@@ -3929,7 +4812,8 @@ window.dashboardVendas = function (periodo = "total") {
   periodoDashboardAtual = periodo;
 
   // Atualiza os custos (no máximo a cada 60 s) e redesenha quando chegarem
-  carregarCustos().then(() => renderizarDashboardVendas(periodoDashboardAtual));
+  Promise.all([carregarCustos(), carregarEstatisticas()])
+    .then(() => renderizarDashboardVendas(periodoDashboardAtual));
 
   // Reaproveita os dados recebidos enquanto a consulta estiver ativa.
   if (unsubscribeDashboardVendas) {
@@ -4048,6 +4932,12 @@ window.renderFiltrosCategoriaCliente = function () {
   let box = document.getElementById("filtrosCategoriaCliente");
   if (!box) return;
 
+  // na Secret Room não há filtro de categorias
+  if (modoSecretRoom) {
+    box.innerHTML = "";
+    return;
+  }
+
   let categorias = [...new Set(
     produtos.flatMap(p => obterCategoriasProduto(p))
   )].sort((a, b) => a.localeCompare(b, "pt-BR"));
@@ -4089,6 +4979,8 @@ window.filtrarCategoriaCliente = function (categoria) {
 };
 
 window.filtrarProdutosCliente = function () {
+  tentarCodigoSecret(document.getElementById("buscaCliente")?.value);
+
   let busca = document.getElementById("buscaCliente")?.value.toLowerCase() || "";
   let cards = document.querySelectorAll("#produtosContainer .card");
   let totalVisivel = 0;
@@ -4209,6 +5101,14 @@ window.renderSecaoProdutosAdmin = function () {
           <input type="checkbox" id="novoDestaque">
           ⭐ Produto em destaque
         </label>
+
+        <label style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+          <input type="checkbox" id="novoSecret">
+          🔒 Produto na BE SECRET ROOM
+        </label>
+
+        <input id="novoPrecoSecret" type="text" inputmode="decimal"
+               placeholder="Preço na Secret Room (R$) — vazio = preço normal" style="margin-top:6px;">
       </div>
 
       <div style="margin-top:12px;">
@@ -4330,6 +5230,16 @@ window.renderSecaoProdutosAdmin = function () {
             <input type="checkbox" id="p_destaque_${index}" ${p.destaque ? "checked" : ""}>
             ⭐ Produto em destaque
           </label>
+
+          <label style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+            <input type="checkbox" id="p_secret_${index}" ${p.secretRoom ? "checked" : ""}>
+            🔒 Produto na BE SECRET ROOM
+          </label>
+
+          Preço na Secret Room (R$) — vazio = preço normal:<br>
+          <input type="text" inputmode="decimal" id="p_precosecret_${index}"
+                 value="${Number(p.precoSecret) > 0 ? String(p.precoSecret).replace(".", ",") : ""}"
+                 style="width:100%; margin-bottom:8px;"><br>
 
           <label style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
             <input
@@ -4681,7 +5591,7 @@ window.filtrarPedidosAdmin = function (statusFiltro = "todos") {
       encontrou = true;
 
       let itens = Array.isArray(p.itens)
-        ? p.itens.map(i => `${i.nome} (${i.qtd}x)`).join("<br>")
+        ? p.itens.map(i => `${i.nome}${i.secret ? " 🔒" : ""} (${i.qtd}x)`).join("<br>")
         : "Sem itens";
 
       let dataPedido = p.criadoEm?.toDate
@@ -4911,6 +5821,13 @@ window.criarProduto = async function () {
   let imagem6 = document.getElementById("novo_imagem6")?.value.trim() || "";
   let promocao = document.getElementById("novaPromocao").checked;
   let destaque = document.getElementById("novoDestaque")?.checked || false;
+  const secretRoom = document.getElementById("novoSecret")?.checked || false;
+  const precoSecret = lerNumeroBR(document.getElementById("novoPrecoSecret")?.value);
+
+  if (Number.isNaN(precoSecret)) {
+    alert("Preço da Secret Room inválido. Use números, por exemplo 9,90.");
+    return;
+  }
 
   let opcoesTexto = document.getElementById("novo_opcoes").value.trim();
   let opcoes = opcoesTexto
@@ -4944,6 +5861,8 @@ window.criarProduto = async function () {
     categoriasAdicionais,
     promocao,
     destaque,
+    secretRoom,
+    precoSecret,
     preco,
     ativo: true,
     liveAtivo: false,
@@ -5005,6 +5924,8 @@ window.salvarEdicaoProdutos = async function () {
       ];
       let promocao = document.getElementById(`p_promocao_${index}`)?.checked || false;
       let destaque = document.getElementById(`p_destaque_${index}`)?.checked || false;
+      const secretRoom = document.getElementById(`p_secret_${index}`)?.checked || false;
+      const precoSecret = lerNumeroBR(document.getElementById(`p_precosecret_${index}`)?.value);
       let ativo =
         document.getElementById(`p_ativo_${index}`)?.checked ?? true;
       let liveAtivo =
@@ -5059,6 +5980,8 @@ window.salvarEdicaoProdutos = async function () {
         categoriasAdicionais,
         promocao,
         destaque,
+        secretRoom,
+        precoSecret,
         ativo,
         preco,
         liveAtivo,
@@ -5077,6 +6000,12 @@ window.salvarEdicaoProdutos = async function () {
       };
     });
 
+    const secretInvalido = dadosAtualizados.find(d => Number.isNaN(d.precoSecret));
+    if (secretInvalido) {
+      alert(`Preço da Secret Room inválido no produto "${secretInvalido.nome}". Use números, por exemplo 9,90.`);
+      return;
+    }
+
     const custoInvalido = dadosAtualizados.find(d => Number.isNaN(d.custoLido));
     if (custoInvalido) {
       alert(`Custo inválido no produto "${custoInvalido.nome}". Use números, por exemplo 12,50.`);
@@ -5092,6 +6021,8 @@ window.salvarEdicaoProdutos = async function () {
         categoriasAdicionais: item.categoriasAdicionais,
         promocao: item.promocao,
         destaque: item.destaque,
+        secretRoom: item.secretRoom,
+        precoSecret: item.precoSecret,
         ativo: item.ativo,
         preco: item.preco,
         liveAtivo: item.liveAtivo,
@@ -5182,6 +6113,10 @@ window.onload = async function () {
   atualizarCarrinho();
 
   atualizarBannerAviso();
+
+  registrarVisitaDoCatalogo();
+
+  iniciarSecretRoomDoCliente();
 };
 
 setInterval(() => {
