@@ -195,7 +195,7 @@ header{
 .btn[disabled]{opacity:.5;cursor:not-allowed}
 
 /* BUSCA E FILTROS */
-.catalogoTopo{max-width:1100px;margin:0 auto;padding:16px 20px 0}
+.catalogoTopo{max-width:1100px;margin:0 auto;padding:16px 20px 0;scroll-margin-top:48px}
 #buscaCliente{
   width:100%;
   padding:12px 16px;
@@ -430,7 +430,7 @@ select,textarea{
   <div class="hero-left">
     <h1 class="hero-brand" id="heroTitulo">Beleza com identidade.</h1>
     <p class="hero-tag" id="heroSubtitulo">Escolha seus produtos e finalize o pedido pelo carrinho.</p>
-    <a class="hero-cta" id="heroBotao" href="#produtosContainer">Ver produtos</a>
+    <a class="hero-cta" id="heroBotao" href="#catalogoTopo">Ver produtos</a>
   </div>
   <div class="hero-right">
     <img src="imagens/00/01.png" alt="" class="hero-image"
@@ -446,7 +446,7 @@ select,textarea{
 
 <!-- PRODUTOS AUTOMÁTICOS -->
 
-<div class="catalogoTopo">
+<div class="catalogoTopo" id="catalogoTopo">
   <input
     id="buscaCliente"
     placeholder="🔍 Buscar produto..."
@@ -1040,21 +1040,6 @@ window.mostrarBairrosEntrega = function() {
   }
 };
 
-window.alterarTipoEntrega = function() {
-
-  const entrega =
-    document.getElementById("entrega").value;
-
-  const area =
-    document.getElementById("areaBairro");
-
-  if (entrega === "loja") {
-    area.style.display = "block";
-  } else {
-    area.style.display = "none";
-  }
-}
-
 window.voltarAoTopo = function () {
 
   window.scrollTo({
@@ -1604,29 +1589,6 @@ function mostrarEstoque(stockId) {
 }
 
 
-async function devolverEstoqueProduto(produtoId, opcao, quantidade = 1) {
-  const ref = doc(db, "Produtos", produtoId);
-
-  await runTransaction(db, async (transaction) => {
-    const snap = await transaction.get(ref);
-
-    if (!snap.exists()) {
-      throw new Error("Produto não encontrado");
-    }
-
-    const produto = snap.data();
-    let estoque = produto.estoque || {};
-
-    let chaveEstoque = opcao || "unico";
-    let atual = Number(estoque[chaveEstoque] || 0);
-
-    transaction.update(ref, {
-      [`estoque.${chaveEstoque}`]: atual + quantidade
-    });
-  });
-}
-
-
 let tempoReserva = 5 * 60 * 1000 // 5 minutos
 
 function salvarCarrinhoLocal() {
@@ -1661,34 +1623,6 @@ window.toggleCarrinho = function () {
   c.style.display = c.style.display === "block" ? "none" : "block";
   atualizarCarrinho();
 };
-
-async function baixarEstoqueProduto(produtoId, opcao, quantidade = 1) {
-  const ref = doc(db, "Produtos", produtoId);
-
-  await runTransaction(db, async (transaction) => {
-    const snap = await transaction.get(ref);
-
-    if (!snap.exists()) {
-      throw new Error("Produto não encontrado");
-    }
-
-    const produto = snap.data();
-    let estoque = produto.estoque || {};
-
-    let chaveEstoque = opcao || "unico";
-    let atual = Number(estoque[chaveEstoque] || 0);
-
-    if (atual < quantidade) {
-      throw new Error("Sem estoque");
-    }
-
-    estoque[chaveEstoque] = atual - quantidade;
-
-    transaction.update(ref, {
-      estoque
-    });
-  });
-}
 
 window.atualizarFormasPagamento = function () {
   let entrega = document.getElementById("entrega");
@@ -2552,56 +2486,6 @@ function gerarMensagemStatusPedido(pedido, novoStatus) {
 
           break;
 
-          case "confirmado":
-
-              mensagem +=
-          `Seu pagamento foi confirmado. ✅
-
-          Agora vamos iniciar a preparação do seu pedido.
-
-          `;
-
-          break;
-
-          case "separacao":
-
-              mensagem +=
-  `Seu pedido já está em separação. 📦
-
-  Em breve ele estará pronto.
-
-  `;
-
-          break;
-
-          case "pronto":
-
-              if ((pedido.entrega || "").toLowerCase().includes("retirar")) {
-
-                  mensagem +=
-          `Seu pedido já está pronto. 📍
-
-          Você já pode retirá-lo na loja.
-
-          Aguardamos você!
-
-          `;
-
-              } else {
-
-                  mensagem +=
-          `Seu pedido já está pronto. 📦
-
-          Agora ele será encaminhado para entrega.
-
-          Em breve você o receberá.
-
-          `;
-
-              }
-
-          break;
-
           case "concluido":
 
               mensagem +=
@@ -2856,6 +2740,11 @@ window.enviarMensagemPedido = async function (pedidoId) {
     // Não enviar mensagem automática para o status "novo"
     if (status === "novo") {
       alert("O pedido ainda está como NOVO. A mensagem para o cliente será enviada quando o status mudar para Aguardando Pagamento.");
+      return false;
+    }
+
+    if (!["aguardando_pagamento", "concluido", "cancelado"].includes(status)) {
+      alert("Este pedido está numa etapa antiga. Conclua ou cancele o pedido para enviar a mensagem final ao cliente.");
       return false;
     }
 
@@ -3177,18 +3066,14 @@ window.mostrarSecaoAdmin = function (secao) {
 
   if (secao === "dashboard") {
     window.renderDashboardAdmin();
-    return;
-  }
-
-  if (secao === "produtos") {
+  } else if (secao === "produtos") {
     window.renderSecaoProdutosAdmin();
-    return;
+  } else if (secao === "pedidos") {
+    window.renderSecaoPedidosAdmin();
   }
 
-  if (secao === "pedidos") {
-    window.renderSecaoPedidosAdmin();
-    return;
-  }
+  // trocar de aba sempre começa no topo
+  container.scrollTop = 0;
 };
 
 window.toggleProdutoAdmin = function (id) {
@@ -4598,9 +4483,6 @@ window.renderSecaoPedidosAdmin = function () {
       <button onclick="filtrarPedidosAdmin('todos')">Todos</button>
 <button onclick="filtrarPedidosAdmin('novo')">Novos</button>
 <button onclick="filtrarPedidosAdmin('aguardando_pagamento')">Aguardando Pagamento</button>
-<button onclick="filtrarPedidosAdmin('confirmado')">Confirmados</button>
-<button onclick="filtrarPedidosAdmin('separacao')">Em Separação</button>
-<button onclick="filtrarPedidosAdmin('pronto')">Prontos</button>
 <button onclick="filtrarPedidosAdmin('concluido')">Concluídos</button>
 <button onclick="filtrarPedidosAdmin('cancelado')">Cancelados</button>
 
@@ -4815,15 +4697,6 @@ window.filtrarPedidosAdmin = function (statusFiltro = "todos") {
       } else if (status === "aguardando_pagamento") {
         corStatus = "#a16207";
         fundoStatus = "#fef3c7";
-      } else if (status === "confirmado") {
-        corStatus = "#166534";
-        fundoStatus = "#dcfce7";
-      } else if (status === "separacao") {
-        corStatus = "#9a4d00";
-        fundoStatus = "#ffe8cc";
-      } else if (status === "pronto") {
-        corStatus = "#0b5394";
-        fundoStatus = "#d9ecff";
       } else if (status === "concluido") {
         corStatus = "#0f6b2f";
         fundoStatus = "#dff7e5";
@@ -4843,18 +4716,6 @@ window.filtrarPedidosAdmin = function (statusFiltro = "todos") {
           textoStatus = "💰 Aguardando Pagamento";
           break;
 
-        case "confirmado":
-          textoStatus = "✔ Pagamento Confirmado";
-          break;
-
-        case "separacao":
-          textoStatus = "📦 Em Separação";
-          break;
-
-        case "pronto":
-          textoStatus = "📍 Pronto para Retirada / Uber Flash";
-          break;
-
         case "concluido":
           textoStatus = "✅ Concluído";
           break;
@@ -4864,7 +4725,7 @@ window.filtrarPedidosAdmin = function (statusFiltro = "todos") {
           break;
 
         default:
-          textoStatus = status;
+          textoStatus = "🔄 Em andamento";
       }
 
       const botaoStyle = `
@@ -4951,35 +4812,13 @@ window.filtrarPedidosAdmin = function (statusFiltro = "todos") {
               </button>
           ` : ""}
 
-          ${status === "aguardando_pagamento" ? `
-              <button style="${botaoStyle}" onclick="atualizarStatusPedido('${docSnap.id}','confirmado')">
-                  ✔ Confirmar Pagamento
-              </button>
-
-              <button style="${botaoStyle}" onclick="atualizarStatusPedido('${docSnap.id}','cancelado')">
-                  ❌ Cancelar
-              </button>
-          ` : ""}
-
-          ${status === "confirmado" ? `
-              <button style="${botaoStyle}" onclick="atualizarStatusPedido('${docSnap.id}','separacao')">
-                  📦 Iniciar Separação
-              </button>
-
-              <button style="${botaoStyle}" onclick="atualizarStatusPedido('${docSnap.id}','cancelado')">
-                  ❌ Cancelar
-              </button>
-          ` : ""}
-
-          ${status === "separacao" ? `
-              <button style="${botaoStyle}" onclick="atualizarStatusPedido('${docSnap.id}','pronto')">
-                  📍 Pedido Pronto
-              </button>
-          ` : ""}
-
-          ${status === "pronto" ? `
+          ${!["novo", "concluido", "cancelado"].includes(status) ? `
               <button style="${botaoStyle}" onclick="atualizarStatusPedido('${docSnap.id}','concluido')">
                   ✅ Concluir Pedido
+              </button>
+
+              <button style="${botaoStyle}" onclick="atualizarStatusPedido('${docSnap.id}','cancelado')">
+                  ❌ Cancelar
               </button>
           ` : ""}
 
