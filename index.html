@@ -1750,7 +1750,7 @@ function atualizarCarrinho() {
     subtotal += sub;
     qtd += Number(item.qtd || 0);
 
-    if (!item.promocao) {
+    if (!item.promocao && !item.secret) {
       subtotalElegivelPix += sub;
     }
 
@@ -1807,7 +1807,7 @@ if (pagamento === "PIX" && subtotalElegivelPix >= minimoPix) {
       ${
         pagamento === "PIX" && subtotalElegivelPix < minimoPix
           ? `<div style="color:#800000;">
-              Desconto no PIX acima de R$ ${minimoPix.toFixed(2)} Exceto produtos em oferta
+              Desconto no PIX acima de R$ ${minimoPix.toFixed(2)} Exceto produtos em oferta e da BE SECRET ROOM
             </div>`
           : ""
       }
@@ -1862,17 +1862,16 @@ window.addProduto = async function(produtoId, selectId) {
     ? `${produto.nome} – ${opcaoTexto}`
     : produto.nome;
 
-  // preço exclusivo só vale para quem está dentro da Secret Room
-  const usaSecret =
-    modoSecretRoom &&
-    produto.secretRoom === true &&
-    Number(produto.precoSecret) > 0;
+  // Dentro da Secret Room: sem desconto de PIX e em linhas separadas do catálogo normal.
+  // O preço exclusivo só vale para quem está dentro da sala.
+  const naSecret = modoSecretRoom && produto.secretRoom === true;
+  const usaSecret = naSecret && Number(produto.precoSecret) > 0;
 
   const itemExistente = carrinho.find(
     item =>
       item.nome === nomeFinal &&
       item.produtoId === produtoId &&
-      Boolean(item.secret) === usaSecret
+      Boolean(item.secret) === naSecret
   );
 
   const produtoRef = doc(db, "Produtos", produtoId);
@@ -1975,14 +1974,14 @@ window.addProduto = async function(produtoId, selectId) {
         preco: precoFinal,
         qtd: 1,
         opcao: opcaoTexto,
-        promocao: produto.promocao || usaSecret,
-        secret: usaSecret,
+        promocao: produto.promocao || naSecret,
+        secret: naSecret,
         tempo: Date.now(),
         reservaId: novaReservaId
       });
     }
 
-    registrarAdicaoCarrinho(produto, usaSecret);
+    registrarAdicaoCarrinho(produto, naSecret);
 
     atualizarCarrinho();
     salvarCarrinhoLocal();
@@ -2333,7 +2332,7 @@ window.finalizarPedido = async function () {
 
     subtotal += sub;
 
-    if (!item.promocao) {
+    if (!item.promocao && !item.secret) {
       subtotalElegivelPix += sub;
     }
 
