@@ -1976,6 +1976,7 @@ window.addProduto = async function(produtoId, selectId) {
         opcao: opcaoTexto,
         promocao: produto.promocao || naSecret,
         secret: naSecret,
+        secretCodigo: naSecret ? codigoSecretAtual() : "",
         tempo: Date.now(),
         reservaId: novaReservaId
       });
@@ -2488,7 +2489,8 @@ async function salvarPedidoFirebaseComDesconto(
       preco: item.preco,
       qtd: item.qtd,
       promocao: item.promocao || false,
-      secret: item.secret || false
+      secret: item.secret || false,
+      secretCodigo: item.secretCodigo || ""
     }));
 
     const docRef = await addDoc(collection(db, "Pedidos"), {
@@ -4021,6 +4023,13 @@ function normalizarCodigoSecret(texto) {
   return String(texto || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
+// Fim do dia (23:59:59) de uma data em milissegundos
+function fimDoDia(ms) {
+  const d = new Date(ms);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
+
 function formatarCodigoSecret(codigo) {
   return `${codigo.slice(0, 4)}-${codigo.slice(4)}`;
 }
@@ -4057,6 +4066,15 @@ function limparAcessoSecret() {
   try { localStorage.removeItem("be_secret_acesso"); } catch (e) { /* ignora */ }
 }
 
+// Código que este aparelho está usando (fica gravado nos itens comprados na sala)
+function codigoSecretAtual() {
+  const a = lerAcessoSecret();
+  if (!a) return "";
+  if (a.tipo === "individual") return String(a.codigo || "");
+  if (a.tipo === "geral") return "GERAL";
+  return "";
+}
+
 function acessoSecretVale(acesso) {
   if (!secretRoomAtiva() || !acesso) return false;
 
@@ -4073,7 +4091,7 @@ function acessoSecretVale(acesso) {
 }
 
 // Confere um código individual no banco. Com registrar=true, anota este aparelho no código.
-async function validarCodigoIndividual(codigo, registrar) {
+async function validarCodigoIndividual(codigo, registrar, tentativa = 0) {
   try {
     const ref = doc(db, "CodigosSecret", codigo);
     const snap = await getDoc(ref);
@@ -4084,6 +4102,7 @@ async function validarCodigoIndividual(codigo, registrar) {
 
     if (d.revogado === true) return { ok: false, motivo: "revogado" };
 
+    // Em códigos "primeiroUso", enquanto não ativado, expiraEm é o prazo para ativar
     const expira = d.expiraEm && d.expiraEm.toDate ? d.expiraEm.toDate() : null;
     if (!expira || expira.getTime() <= Date.now()) return { ok: false, motivo: "expirado" };
 
@@ -4097,15 +4116,39 @@ async function validarCodigoIndividual(codigo, registrar) {
       return { ok: false, motivo: "aparelhos" };
     }
 
+    // a validade só começa a contar no primeiro uso
+    const primeiroUso = d.modo === "primeiroUso" && !d.ativadoEm;
+    const dias = Number(d.validadeDias || 7);
+    const novaExpira = primeiroUso ? fimDoDia(Date.now() + dias * 86400000) : expira;
+
     if (registrar) {
-      await updateDoc(ref, {
+      const alteracoes = {
         aparelhos: arrayUnion(meu),
         usos: increment(1),
         ultimoUso: serverTimestamp()
-      });
+      };
+
+      if (primeiroUso) {
+        alteracoes.ativadoEm = serverTimestamp();
+        alteracoes.expiraEm = novaExpira;
+      }
+
+      try {
+        await updateDoc(ref, alteracoes);
+      } catch (erro) {
+        // outro aparelho pode ter ativado o código no mesmo instante: confere de novo uma vez
+        if (primeiroUso && tentativa === 0) {
+          return validarCodigoIndividual(codigo, registrar, 1);
+        }
+        throw erro;
+      }
     }
 
-    return { ok: true, expiraEm: expira, nome: d.nome || "" };
+    return {
+      ok: true,
+      expiraEm: registrar && primeiroUso ? novaExpira : expira,
+      nome: d.nome || ""
+    };
   } catch (erro) {
     console.warn("Não foi possível conferir o código:", erro);
     return { ok: false, motivo: "erro" };
@@ -4322,12 +4365,47 @@ async function iniciarSecretRoomDoCliente() {
 
 // ----- painel admin: códigos individuais -----
 let codigosSecretAdmin = [];
+let pedidosSecretAdmin = [];          // pedidos com itens comprados na Secret Room
+let pedidosSecretFalhou = false;
+let pedidosSecretCarregadoEm = 0;
+let codigosSecretNovos = [];          // códigos criados agora (botão "copiar todos")
+let buscaSecretAdmin = "";
+
+function nomeParceiroSecret(d) {
+  return String(d.nome || "").trim() || "(sem nome)";
+}
+
+function moedaSecretAdmin(valor) {
+  return `R$ ${Number(valor || 0).toFixed(2)}`;
+}
+
+function aguardandoPrimeiroUsoSecret(d) {
+  return d.modo === "primeiroUso" && !d.ativadoEm;
+}
 
 function statusCodigoSecret(d) {
   const expira = d.expiraEm && d.expiraEm.toDate ? d.expiraEm.toDate() : null;
   const dataTexto = expira ? expira.toLocaleDateString("pt-BR") : "?";
 
   if (d.revogado === true) return { texto: "⛔ Revogado", cor: "#991b1b" };
+
+  if (aguardandoPrimeiroUsoSecret(d)) {
+    const ativar = d.ativarAte && d.ativarAte.toDate ? d.ativarAte.toDate() : null;
+    const dias = Number(d.validadeDias || 7);
+
+    if (ativar && ativar.getTime() <= Date.now()) {
+      return {
+        texto: `⌛ Não foi usado a tempo (prazo era ${ativar.toLocaleDateString("pt-BR")})`,
+        cor: "#6b7280"
+      };
+    }
+
+    return {
+      texto: `⏳ Aguardando o 1º uso — vale ${dias} ${dias === 1 ? "dia" : "dias"} depois` +
+        (ativar ? ` (usar até ${ativar.toLocaleDateString("pt-BR")})` : " (sem prazo para usar)"),
+      cor: "#92400e"
+    };
+  }
 
   if (!expira || expira.getTime() <= Date.now()) {
     return { texto: `⌛ Expirado em ${dataTexto}`, cor: "#6b7280" };
@@ -4340,16 +4418,44 @@ function statusCodigoSecret(d) {
   };
 }
 
-function montarMensagemSecret(d) {
-  const link = `${location.origin}${location.pathname}?sala=${d.id}`;
+// Frase de validade para mensagens e listas
+function textoValidadeSecret(d) {
+  if (aguardandoPrimeiroUsoSecret(d)) {
+    const ativar = d.ativarAte && d.ativarAte.toDate ? d.ativarAte.toDate() : null;
+    const dias = Number(d.validadeDias || 7);
+
+    return `válido por ${dias} ${dias === 1 ? "dia" : "dias"} a partir do primeiro acesso` +
+      (ativar ? ` (use até ${ativar.toLocaleDateString("pt-BR")})` : "");
+  }
+
   const expira = d.expiraEm && d.expiraEm.toDate ? d.expiraEm.toDate() : null;
-  const ate = expira ? ` Válido até ${expira.toLocaleDateString("pt-BR")}.` : "";
+  return expira ? `válido até ${expira.toLocaleDateString("pt-BR")}` : "";
+}
+
+function linkDoCodigoSecret(id) {
+  return `${location.origin}${location.pathname}?sala=${id}`;
+}
+
+function montarMensagemSecret(d) {
+  const validade = textoValidadeSecret(d);
 
   return (
     "Olá! 🎁 Você ganhou acesso à BE SECRET ROOM, com preços exclusivos.\n" +
-    `Entre pelo link: ${link}\n` +
-    `Ou digite o código ${formatarCodigoSecret(d.id)} na barra de busca do catálogo.${ate}`
+    `Entre pelo link: ${linkDoCodigoSecret(d.id)}\n` +
+    `Ou digite o código ${formatarCodigoSecret(d.id)} na barra de busca do catálogo.` +
+    (validade ? ` Código ${validade}.` : "")
   );
+}
+
+function montarListaSecret(docs) {
+  const nomes = [...new Set(docs.map(nomeParceiroSecret))].join(", ");
+
+  const linhas = docs.map(d => {
+    const validade = textoValidadeSecret(d);
+    return `${formatarCodigoSecret(d.id)} — ${linkDoCodigoSecret(d.id)}${validade ? ` (${validade})` : ""}`;
+  });
+
+  return `BE SECRET ROOM — ${nomes}\n${linhas.join("\n")}`;
 }
 
 async function copiarTextoAdmin(texto, aviso) {
@@ -4361,51 +4467,348 @@ async function copiarTextoAdmin(texto, aviso) {
   }
 }
 
+// Pedidos feitos com itens da Secret Room (só estes são lidos, os outros são ignorados)
+async function carregarPedidosSecretAdmin() {
+  if (!pedidosSecretFalhou && Date.now() - pedidosSecretCarregadoEm < 60000) return;
+
+  try {
+    const snap = await getDocs(collection(db, "Pedidos"));
+
+    pedidosSecretAdmin = snap.docs
+      .map(d => d.data())
+      .filter(p => Array.isArray(p.itens) && p.itens.some(i => i.secret && i.secretCodigo))
+      .map(p => ({ status: p.status || "", itens: p.itens }));
+
+    pedidosSecretFalhou = false;
+    pedidosSecretCarregadoEm = Date.now();
+  } catch (erro) {
+    console.error("Não consegui ler os pedidos:", erro);
+    pedidosSecretAdmin = [];
+    pedidosSecretFalhou = true;
+  }
+}
+
+// Para cada código: pedidos feitos, pedidos concluídos e vendas dos itens da sala em pedidos concluídos
+function atribuirPedidosPorCodigo(pedidos) {
+  const mapa = {};
+
+  pedidos.forEach(p => {
+    if (p.status === "cancelado") return;
+
+    const itensSecret = (p.itens || []).filter(i => i.secret && i.secretCodigo);
+    if (itensSecret.length === 0) return;
+
+    const codigo = String(itensSecret[0].secretCodigo);
+    const r = mapa[codigo] || (mapa[codigo] = { pedidos: 0, concluidos: 0, vendas: 0 });
+
+    r.pedidos++;
+
+    if (p.status === "concluido") {
+      r.concluidos++;
+      r.vendas += itensSecret.reduce(
+        (total, i) => total + Number(i.preco || 0) * Number(i.qtd || 0), 0
+      );
+    }
+  });
+
+  return mapa;
+}
+
+// Uma linha por parceiro (nome), somando todos os códigos dele
+function resumirParceirosSecret(filtrados, todos, mapa, consulta) {
+  const grupos = {};
+
+  const grupo = nome => grupos[nome] || (grupos[nome] = {
+    nome, codigos: 0, ativados: 0, usos: 0, pedidos: 0, concluidos: 0, vendas: 0
+  });
+
+  const somar = (g, m) => {
+    if (!m) return;
+    g.pedidos += m.pedidos;
+    g.concluidos += m.concluidos;
+    g.vendas += m.vendas;
+  };
+
+  filtrados.forEach(d => {
+    const g = grupo(nomeParceiroSecret(d));
+    const aparelhos = Array.isArray(d.aparelhos) ? d.aparelhos.length : 0;
+
+    g.codigos++;
+    if (aparelhos > 0) g.ativados++;
+    g.usos += Number(d.usos || 0);
+    somar(g, mapa[d.id]);
+  });
+
+  const conhecidos = new Set(todos.map(d => d.id));
+
+  Object.entries(mapa).forEach(([codigo, m]) => {
+    let nome;
+
+    if (codigo === "GERAL") nome = "Código geral";
+    else if (!conhecidos.has(codigo)) nome = "(código apagado)";
+    else return;
+
+    if (consulta && !normalizarNomeCusto(nome).includes(consulta)) return;
+
+    somar(grupo(nome), m);
+  });
+
+  return Object.values(grupos).sort((a, b) =>
+    b.vendas - a.vendas ||
+    b.pedidos - a.pedidos ||
+    b.usos - a.usos ||
+    a.nome.localeCompare(b.nome, "pt-BR")
+  );
+}
+
+function codigosFiltradosSecretAdmin() {
+  const consulta = normalizarNomeCusto(buscaSecretAdmin);
+  const consultaCodigo = consulta.replace(/[^a-z0-9]/g, "");
+
+  return codigosSecretAdmin.filter(d =>
+    !consulta ||
+    normalizarNomeCusto(d.nome || "").includes(consulta) ||
+    (consultaCodigo.length >= 4 && d.id.toLowerCase().includes(consultaCodigo))
+  );
+}
+
+function desenharSecretAdmin() {
+  const resumoEl = document.getElementById("secretResumo");
+  const listaEl = document.getElementById("secretLista");
+  if (!resumoEl || !listaEl) return;
+
+  const consulta = normalizarNomeCusto(buscaSecretAdmin);
+  const filtrados = codigosFiltradosSecretAdmin();
+  const mapa = atribuirPedidosPorCodigo(pedidosSecretAdmin);
+  const grupos = resumirParceirosSecret(filtrados, codigosSecretAdmin, mapa, consulta);
+
+  const cel = "padding:6px 8px; border-bottom:1px solid #eee;";
+
+  // ----- resumo por parceiro -----
+  const total = grupos.reduce((t, g) => ({
+    codigos: t.codigos + g.codigos, ativados: t.ativados + g.ativados, usos: t.usos + g.usos,
+    pedidos: t.pedidos + g.pedidos, concluidos: t.concluidos + g.concluidos, vendas: t.vendas + g.vendas
+  }), { codigos: 0, ativados: 0, usos: 0, pedidos: 0, concluidos: 0, vendas: 0 });
+
+  const linhaResumo = (g, negrito) => `
+    <tr style="${negrito ? "background:#fafafa; font-weight:bold;" : ""}">
+      <td style="${cel}">${escaparHtmlPainel(g.nome)}</td>
+      <td style="${cel} text-align:center;">${g.codigos}</td>
+      <td style="${cel} text-align:center;">${g.ativados}/${g.codigos}</td>
+      <td style="${cel} text-align:center;">${g.usos}</td>
+      <td style="${cel} text-align:center;">${g.pedidos}</td>
+      <td style="${cel} text-align:center;">${g.concluidos}</td>
+      <td style="${cel} text-align:right;">${moedaSecretAdmin(g.vendas)}</td>
+    </tr>`;
+
+  resumoEl.innerHTML = grupos.length === 0
+    ? ""
+    : `
+      <h3 style="margin:16px 0 6px;">Resultado por parceiro</h3>
+      <div style="overflow-x:auto;">
+        <table style="border-collapse:collapse; font-size:13px; width:100%;">
+          <tr style="background:#f5f5f5;">
+            <th style="${cel} text-align:left;">Parceiro</th>
+            <th style="${cel}">Códigos</th>
+            <th style="${cel}">Ativados</th>
+            <th style="${cel}">Usos</th>
+            <th style="${cel}">Pedidos</th>
+            <th style="${cel}">Concluídos</th>
+            <th style="${cel} text-align:right;">Vendas concluídas</th>
+          </tr>
+          ${grupos.map(g => linhaResumo(g, false)).join("")}
+          ${grupos.length > 1 ? linhaResumo({ nome: "Total", ...total }, true) : ""}
+        </table>
+      </div>
+      <p style="font-size:12px; color:#666; margin:6px 0 0;">
+        <b>Ativados:</b> códigos usados em pelo menos um aparelho.
+        <b>Pedidos</b> e <b>vendas</b> contam só os itens comprados dentro da sala, de pedidos feitos depois desta atualização
+        (cancelados ficam de fora; vendas só entram quando o pedido é concluído).
+        ${pedidosSecretFalhou ? '<br><span style="color:#b45309;">⚠️ Não consegui ler os pedidos agora, então pedidos e vendas podem estar zerados.</span>' : ""}
+      </p>`;
+
+  // ----- lista de códigos -----
+  const itens = filtrados.map(d => {
+    const st = statusCodigoSecret(d);
+    const aparelhos = Array.isArray(d.aparelhos) ? d.aparelhos.length : 0;
+    const m = mapa[d.id];
+    const ultimo = d.ultimoUso && d.ultimoUso.toDate
+      ? d.ultimoUso.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+      : "ainda não usado";
+
+    return `
+      <div style="border:1px solid #ddd; border-radius:10px; padding:12px 14px; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <b style="font-family:monospace; font-size:16px;">${formatarCodigoSecret(d.id)}</b>
+          <span style="color:${st.cor}; font-weight:600;">${st.texto}</span>
+        </div>
+
+        <div style="margin-top:6px;">${d.nome ? escaparHtmlPainel(d.nome) : "<i>sem nome</i>"}</div>
+
+        <div style="color:#666; font-size:13px; margin-top:4px;">
+          Aparelhos: ${aparelhos}/${Number(d.maxAparelhos || 1)}
+          • Usos: ${Number(d.usos || 0)}
+          • Último uso: ${ultimo}
+          ${m ? `<br>Pedidos: ${m.pedidos} (${m.concluidos} concluído${m.concluidos === 1 ? "" : "s"}) • Vendas: ${moedaSecretAdmin(m.vendas)}` : ""}
+        </div>
+
+        <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" onclick="copiarMensagemSecretAdmin('${d.id}')">📋 Copiar mensagem</button>
+          <button type="button" onclick="copiarLinkSecretAdmin('${d.id}')">🔗 Copiar link</button>
+          <button type="button" onclick="alternarCodigoSecretAdmin('${d.id}')">
+            ${d.revogado === true ? "♻️ Reativar" : "⛔ Revogar"}
+          </button>
+          <button type="button" onclick="apagarCodigoSecretAdmin('${d.id}')">🗑️ Apagar</button>
+        </div>
+      </div>`;
+  }).join("");
+
+  const contagem = consulta
+    ? `${filtrados.length} de ${codigosSecretAdmin.length} códigos`
+    : `${codigosSecretAdmin.length} ${codigosSecretAdmin.length === 1 ? "código" : "códigos"}`;
+
+  listaEl.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin:16px 0 8px;">
+      <h3 style="margin:0;">Códigos <span style="font-weight:normal; color:#666; font-size:14px;">(${contagem})</span></h3>
+      ${filtrados.length > 0
+        ? `<button type="button" onclick="copiarCodigosFiltradosSecretAdmin()">📋 Copiar todos desta lista (código + link)</button>`
+        : ""}
+    </div>
+
+    ${itens || `<p style="color:#666;">${consulta ? "Nenhum código encontrado para essa pesquisa." : "Nenhum código criado ainda."}</p>`}
+  `;
+}
+
+window.filtrarSecretAdmin = function (valor) {
+  buscaSecretAdmin = String(valor || "");
+  desenharSecretAdmin();
+};
+
+window.limparBuscaSecretAdmin = function () {
+  buscaSecretAdmin = "";
+  const campo = document.getElementById("secretBusca");
+  if (campo) campo.value = "";
+  desenharSecretAdmin();
+};
+
 window.copiarMensagemSecretAdmin = function (id) {
   const d = codigosSecretAdmin.find(x => x.id === id);
   if (d) copiarTextoAdmin(montarMensagemSecret(d), "Mensagem copiada! É só colar no WhatsApp.");
 };
 
 window.copiarLinkSecretAdmin = function (id) {
-  copiarTextoAdmin(`${location.origin}${location.pathname}?sala=${id}`, "Link copiado!");
+  copiarTextoAdmin(linkDoCodigoSecret(id), "Link copiado!");
+};
+
+window.copiarCodigosFiltradosSecretAdmin = function () {
+  const docs = codigosFiltradosSecretAdmin();
+  if (docs.length) copiarTextoAdmin(montarListaSecret(docs), `${docs.length} código(s) copiado(s)!`);
+};
+
+window.copiarCodigosNovosSecretAdmin = function () {
+  const docs = codigosSecretAdmin.filter(d => codigosSecretNovos.includes(d.id));
+  if (docs.length) copiarTextoAdmin(montarListaSecret(docs), `${docs.length} código(s) copiado(s)!`);
+};
+
+window.atualizarModoSecretAdmin = function () {
+  const modo = document.getElementById("secretNovoModo")?.value;
+  const caixa = document.getElementById("secretNovoPrazoBox");
+  const ajuda = document.getElementById("secretNovoModoAjuda");
+
+  if (caixa) caixa.style.display = modo === "agora" ? "none" : "";
+
+  if (ajuda) {
+    ajuda.textContent = modo === "agora"
+      ? "A validade começa a contar agora, mesmo que o código ainda não tenha sido entregue."
+      : "Os dias de validade só começam a contar quando o cliente usa o código. Códigos que ninguém usar deixam de valer no fim do prazo acima.";
+  }
 };
 
 window.criarCodigoSecretAdmin = async function () {
   const nome = (document.getElementById("secretNovoNome")?.value || "").trim();
   const dias = Number(document.getElementById("secretNovoDias")?.value || 7);
   const maxAparelhos = Number(document.getElementById("secretNovoAparelhos")?.value || 2);
+  const qtd = Math.floor(Number(document.getElementById("secretNovoQtd")?.value || 1));
+  const modo = document.getElementById("secretNovoModo")?.value === "agora" ? "agora" : "primeiroUso";
+  const prazoAtivar = Number(document.getElementById("secretNovoPrazo")?.value || 0);
 
-  let id = "";
-
-  try {
-    for (let t = 0; t < 5 && !id; t++) {
-      const candidato = gerarTextoAleatorio(TAMANHO_CODIGO_SECRET);
-      const existe = await getDoc(doc(db, "CodigosSecret", candidato));
-      if (!existe.exists()) id = candidato;
-    }
-
-    if (!id) throw new Error("Não achei um código livre.");
-
-    const expira = new Date(Date.now() + dias * 86400000);
-    expira.setHours(23, 59, 59, 999);   // vale até o fim do último dia
-
-    await setDoc(doc(db, "CodigosSecret", id), {
-      nome,
-      criadoEm: serverTimestamp(),
-      expiraEm: expira,
-      validadeDias: dias,
-      maxAparelhos,
-      aparelhos: [],
-      usos: 0,
-      revogado: false
-    });
-  } catch (erro) {
-    console.error("Erro ao criar código:", erro);
-    alert("Não foi possível criar o código. Confira as regras do Firebase para a coleção CodigosSecret.");
+  if (!Number.isFinite(qtd) || qtd < 1 || qtd > 50) {
+    alert("Escolha uma quantidade de códigos entre 1 e 50.");
     return;
   }
 
-  await window.renderSecaoSecretAdmin(id);
+  if (qtd > 1 && !nome) {
+    alert("Para criar vários códigos, informe o nome do parceiro. Assim você consegue pesquisar e comparar depois.");
+    return;
+  }
+
+  const botao = document.getElementById("secretBotaoGerar");
+  if (botao) {
+    botao.disabled = true;
+    botao.textContent = "Gerando...";
+  }
+
+  const ids = [];
+
+  try {
+    // "agora": vale até o fim do último dia. "primeiroUso": expiraEm guarda o prazo para ativar,
+    // e só no primeiro uso passa a valer "dias" a partir dali.
+    const ativarAte = modo === "primeiroUso" && prazoAtivar > 0
+      ? fimDoDia(Date.now() + prazoAtivar * 86400000)
+      : null;
+
+    const expira = modo === "agora"
+      ? fimDoDia(Date.now() + dias * 86400000)
+      : (ativarAte || new Date(2100, 11, 31, 23, 59, 59));
+
+    while (ids.length < qtd) {
+      let id = "";
+
+      for (let t = 0; t < 5 && !id; t++) {
+        const candidato = gerarTextoAleatorio(TAMANHO_CODIGO_SECRET);
+        if (ids.includes(candidato)) continue;
+
+        const existe = await getDoc(doc(db, "CodigosSecret", candidato));
+        if (!existe.exists()) id = candidato;
+      }
+
+      if (!id) throw new Error("Não achei um código livre.");
+
+      await setDoc(doc(db, "CodigosSecret", id), {
+        nome,
+        criadoEm: serverTimestamp(),
+        modo,
+        expiraEm: expira,
+        ativarAte,
+        ativadoEm: null,
+        validadeDias: dias,
+        maxAparelhos,
+        aparelhos: [],
+        usos: 0,
+        revogado: false
+      });
+
+      ids.push(id);
+    }
+  } catch (erro) {
+    console.error("Erro ao criar códigos:", erro);
+
+    alert(
+      ids.length
+        ? `Foram criados ${ids.length} de ${qtd} códigos antes de um erro. Confira a lista e as regras do Firebase.`
+        : "Não foi possível criar o código. Confira as regras do Firebase para a coleção CodigosSecret."
+    );
+
+    if (!ids.length) {
+      if (botao) {
+        botao.disabled = false;
+        botao.textContent = "➕ Gerar código(s)";
+      }
+      return;
+    }
+  }
+
+  await window.renderSecaoSecretAdmin(ids);
 };
 
 window.alternarCodigoSecretAdmin = async function (id) {
@@ -4437,9 +4840,11 @@ window.apagarCodigoSecretAdmin = async function (id) {
   await window.renderSecaoSecretAdmin();
 };
 
-window.renderSecaoSecretAdmin = async function (idNovo) {
+window.renderSecaoSecretAdmin = async function (idsNovos) {
   const container = document.getElementById("adminConteudoPrincipal");
   if (!container) return;
+
+  if (Array.isArray(idsNovos)) codigosSecretNovos = idsNovos;
 
   container.innerHTML = `
     <h2 style="margin-top:0;">🔒 BE SECRET ROOM — códigos individuais</h2>
@@ -4450,7 +4855,11 @@ window.renderSecaoSecretAdmin = async function (idNovo) {
   let falhou = false;
 
   try {
-    const snap = await getDocs(query(collection(db, "CodigosSecret"), orderBy("criadoEm", "desc")));
+    const [snap] = await Promise.all([
+      getDocs(query(collection(db, "CodigosSecret"), orderBy("criadoEm", "desc"))),
+      carregarPedidosSecretAdmin()
+    ]);
+
     lista = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (erro) {
     console.error("Erro ao listar códigos:", erro);
@@ -4465,53 +4874,25 @@ window.renderSecaoSecretAdmin = async function (idNovo) {
   const opcoes = (valores, padrao, sufixo) =>
     valores.map(v => `<option value="${v}" ${v === padrao ? "selected" : ""}>${v} ${sufixo(v)}</option>`).join("");
 
-  const cartaoNovo = idNovo
-    ? (() => {
-        const d = lista.find(x => x.id === idNovo);
-        if (!d) return "";
-        return `
-          <div style="background:#ecfdf5; border:1px solid #86efac; border-radius:10px; padding:14px; margin:12px 0;">
-            <b>✅ Código criado: ${formatarCodigoSecret(d.id)}</b>
-            <div style="margin-top:8px;">
-              <button type="button" onclick="copiarMensagemSecretAdmin('${d.id}')">📋 Copiar mensagem pronta</button>
-              <button type="button" onclick="copiarLinkSecretAdmin('${d.id}')">🔗 Copiar link</button>
-            </div>
-          </div>`;
-      })()
+  const novos = lista.filter(d => codigosSecretNovos.includes(d.id));
+
+  const cartaoNovos = novos.length
+    ? `
+      <div style="background:#ecfdf5; border:1px solid #86efac; border-radius:10px; padding:14px; margin:12px 0;">
+        <b>✅ ${novos.length === 1 ? "Código criado" : novos.length + " códigos criados"}
+           para ${escaparHtmlPainel([...new Set(novos.map(nomeParceiroSecret))].join(", "))}</b>
+        <div style="font-family:monospace; margin:8px 0; line-height:1.6;">
+          ${novos.map(d => formatarCodigoSecret(d.id)).join(" &nbsp; ")}
+        </div>
+        <div style="font-size:13px; color:#166534; margin-bottom:8px;">
+          Cada código: ${escaparHtmlPainel(textoValidadeSecret(novos[0]))}.
+        </div>
+        <button type="button" onclick="copiarCodigosNovosSecretAdmin()">📋 Copiar todos (código + link)</button>
+        ${novos.length === 1
+          ? `<button type="button" onclick="copiarMensagemSecretAdmin('${novos[0].id}')">📋 Copiar mensagem pronta</button>`
+          : ""}
+      </div>`
     : "";
-
-  const itens = lista.map(d => {
-    const st = statusCodigoSecret(d);
-    const aparelhos = Array.isArray(d.aparelhos) ? d.aparelhos.length : 0;
-    const ultimo = d.ultimoUso && d.ultimoUso.toDate
-      ? d.ultimoUso.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
-      : "ainda não usado";
-
-    return `
-      <div style="border:1px solid #ddd; border-radius:10px; padding:12px 14px; margin-bottom:10px;">
-        <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-          <b style="font-family:monospace; font-size:16px;">${formatarCodigoSecret(d.id)}</b>
-          <span style="color:${st.cor}; font-weight:600;">${st.texto}</span>
-        </div>
-
-        <div style="margin-top:6px;">${d.nome ? escaparHtmlPainel(d.nome) : "<i>sem nome</i>"}</div>
-
-        <div style="color:#666; font-size:13px; margin-top:4px;">
-          Aparelhos: ${aparelhos}/${Number(d.maxAparelhos || 1)}
-          • Usos: ${Number(d.usos || 0)}
-          • Último uso: ${ultimo}
-        </div>
-
-        <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" onclick="copiarMensagemSecretAdmin('${d.id}')">📋 Copiar mensagem</button>
-          <button type="button" onclick="copiarLinkSecretAdmin('${d.id}')">🔗 Copiar link</button>
-          <button type="button" onclick="alternarCodigoSecretAdmin('${d.id}')">
-            ${d.revogado === true ? "♻️ Reativar" : "⛔ Revogar"}
-          </button>
-          <button type="button" onclick="apagarCodigoSecretAdmin('${d.id}')">🗑️ Apagar</button>
-        </div>
-      </div>`;
-  }).join("");
 
   container.innerHTML = `
     <h2 style="margin-top:0;">🔒 BE SECRET ROOM — códigos individuais</h2>
@@ -4523,10 +4904,21 @@ window.renderSecaoSecretAdmin = async function (idNovo) {
     </p>
 
     <div style="border:1px solid #ddd; border-radius:10px; padding:14px; margin:12px 0; display:grid; gap:10px; max-width:520px;">
-      <b>Gerar novo código</b>
+      <b>Gerar novos códigos</b>
 
       <input id="secretNovoNome" maxlength="60"
-             placeholder="Para quem é? (ex: Maria — indicou a Ana)">
+             placeholder="Nome do parceiro ou da pessoa (ex: Parceiro Ana)">
+
+      <label>Quantidade de códigos:
+        <input id="secretNovoQtd" type="number" min="1" max="50" value="1" style="width:80px;">
+      </label>
+
+      <label>A validade começa:
+        <select id="secretNovoModo" onchange="atualizarModoSecretAdmin()">
+          <option value="primeiroUso" selected>quando a pessoa usar o código pela primeira vez (recomendado)</option>
+          <option value="agora">agora, no momento em que eu gero</option>
+        </select>
+      </label>
 
       <label>Validade:
         <select id="secretNovoDias">
@@ -4534,21 +4926,49 @@ window.renderSecaoSecretAdmin = async function (idNovo) {
         </select>
       </label>
 
-      <label>Aparelhos que podem usar o código:
+      <label id="secretNovoPrazoBox">Prazo para a pessoa usar o código pela primeira vez:
+        <select id="secretNovoPrazo">
+          <option value="30">30 dias</option>
+          <option value="60">60 dias</option>
+          <option value="90" selected>90 dias</option>
+          <option value="180">180 dias</option>
+          <option value="0">sem prazo</option>
+        </select>
+      </label>
+
+      <p id="secretNovoModoAjuda" style="margin:0; font-size:13px; color:#666;">
+        Os dias de validade só começam a contar quando o cliente usa o código. Códigos que ninguém usar
+        deixam de valer no fim do prazo acima.
+      </p>
+
+      <label>Aparelhos que podem usar cada código:
         <select id="secretNovoAparelhos">
           ${opcoes([1, 2, 3, 5], 2, v => (v === 1 ? "aparelho" : "aparelhos"))}
         </select>
       </label>
 
-      <button type="button" onclick="criarCodigoSecretAdmin()">➕ Gerar código</button>
+      <button type="button" id="secretBotaoGerar" onclick="criarCodigoSecretAdmin()">➕ Gerar código(s)</button>
     </div>
 
-    ${cartaoNovo}
+    ${cartaoNovos}
 
     ${falhou
       ? `<p style="color:#b45309;">⚠️ Não consegui ler os códigos. Confira as regras do Firebase para a coleção CodigosSecret.</p>`
-      : (itens || `<p style="color:#666;">Nenhum código criado ainda.</p>`)}
+      : `
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 0;">
+          <input id="secretBusca" type="search" autocomplete="off"
+                 placeholder="🔍 Pesquisar pelo nome do parceiro ou pelo código"
+                 value="${escaparHtmlPainel(buscaSecretAdmin)}"
+                 oninput="filtrarSecretAdmin(this.value)"
+                 style="flex:1; min-width:220px; padding:10px; border:1px solid #ccc; border-radius:8px;">
+          <button type="button" onclick="limparBuscaSecretAdmin()">Limpar</button>
+        </div>
+
+        <div id="secretResumo"></div>
+        <div id="secretLista"></div>`}
   `;
+
+  if (!falhou) desenharSecretAdmin();
 };
 
 let unsubscribeDashboardVendas = null;
