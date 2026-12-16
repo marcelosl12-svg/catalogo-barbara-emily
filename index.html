@@ -530,7 +530,7 @@ select,textarea{
     Via Uber flash (por conta do cliente)
   </option>
 
-  <==option value="loja">
+  <option value="loja">
     Entrega pela loja
   </option>
 </select>
@@ -3204,6 +3204,12 @@ window.renderDashboardAdmin = function () {
         placeholder="Centro=5&#10;Aldeota=8&#10;Meireles=10"
       ></textarea>
 
+      <p style="font-size:13px; color:#666; margin:6px 0 12px;">
+        Um bairro por linha. Pode escrever de qualquer um destes jeitos:
+        <b>Parangaba=10</b>, <b>Parangaba - R$ 15,00</b> ou <b>Parangaba: 15</b>.
+        Para tirar um bairro, apague a linha dele e salve.
+      </p>
+
       <label style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
         <input type="checkbox" id="liveAtivaAdmin">
         🔴 Dia de promoção
@@ -3471,6 +3477,30 @@ window.salvarConfigLoja = async function () {
       return;
     }
 
+    // taxas de entrega: lê todas as linhas e avisa as que não entendeu (nada é perdido em silêncio)
+    const taxas = {};
+    const linhasInvalidas = [];
+
+    (document.getElementById("taxasEntregaAdmin")?.value || "")
+      .split("\n")
+      .forEach(linha => {
+        if (!linha.trim()) return;
+
+        const lida = lerLinhaTaxaEntrega(linha);
+
+        if (lida) taxas[lida.bairro] = lida.valor;
+        else linhasInvalidas.push(linha.trim());
+      });
+
+    if (linhasInvalidas.length > 0) {
+      alert(
+        "Não entendi estas linhas das taxas de entrega, então nada foi salvo:\n\n" +
+        linhasInvalidas.join("\n") +
+        "\n\nUse, por exemplo: Parangaba=10 ou Parangaba - R$ 15,00"
+      );
+      return;
+    }
+
     const secretAtivo = document.getElementById("secretAtivoAdmin").checked;
     const secretCodigoNovo = document.getElementById("secretCodigoAdmin").value.trim();
     let secretHash = configLoja.secretRoom?.codigoHash || "";
@@ -3540,31 +3570,6 @@ window.salvarConfigLoja = async function () {
 
     console.log("DADOS:", configLoja);
 
-    let taxas = {};
-
-      const textoTaxas =
-        document.getElementById("taxasEntregaAdmin")?.value || "";
-
-      textoTaxas
-        .split("\n")
-        .forEach(linha => {
-
-          linha = linha.trim();
-
-          if (!linha) return;
-
-          const partes = linha.split("=");
-
-          if (partes.length !== 2) return;
-
-          const bairro = partes[0].trim();
-          const valor = Number(partes[1].trim());
-
-          if (bairro && !isNaN(valor)) {
-            taxas[bairro] = valor;
-          }
-        });
-
         configLoja.taxasEntrega = taxas;
 
     await setDoc(
@@ -3572,6 +3577,17 @@ window.salvarConfigLoja = async function () {
       configLoja,
       { merge: true }
     );
+
+    // "merge" junta os mapas; aqui o mapa de taxas é substituído por inteiro,
+    // assim um bairro apagado da lista também some do banco
+    await updateDoc(doc(db, "Configuracoes", "Loja"), { taxasEntrega: taxas });
+
+    const campoTaxas = document.getElementById("taxasEntregaAdmin");
+    if (campoTaxas) {
+      campoTaxas.value = Object.entries(taxas)
+        .map(([bairro, valor]) => `${bairro}=${valor}`)
+        .join("\n");
+    }
 
     console.log("SALVOU NO FIREBASE");
 
@@ -3634,6 +3650,27 @@ async function carregarCustos(forcar = false) {
   } finally {
     custosCarregando = false;
   }
+}
+
+// Lê uma linha de taxa de entrega em vários formatos:
+//   Parangaba=10 | Parangaba = 10,50 | Parangaba - R$15,00 | Parangaba: 15 | Parangaba 15
+// Retorna {bairro, valor} ou null se não entender.
+function lerLinhaTaxaEntrega(linha) {
+  const texto = String(linha || "").trim();
+  if (!texto) return null;
+
+  const m = texto.match(
+    /^(.*?)[\s=:\-–—]*(?:R\$)?\s*(\d+(?:[.,]\d+)*)\s*(?:reais)?\s*$/i
+  );
+
+  if (!m) return null;
+
+  const bairro = m[1].trim();
+  const valor = lerNumeroBR(m[2]);
+
+  if (!bairro || valor === null || Number.isNaN(valor)) return null;
+
+  return { bairro, valor };
 }
 
 // Lê "12,50" ou "12.50". Retorna null (vazio), NaN (inválido) ou o número.
