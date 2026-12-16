@@ -154,6 +154,55 @@ header{
 .card .setaFoto.esq{left:6px}
 .card .setaFoto.dir{right:6px}
 
+/* BAIRRO: digitar ou escolher */
+.bairroCombo{position:relative;margin-top:8px}
+.bairroBusca{
+  width:100%;
+  margin:0;
+  padding:9px 40px 9px 9px;
+  border-radius:8px;
+  border:1px solid var(--muted);
+  background:#fff;
+  font-family:inherit;
+  font-size:16px;
+}
+.bairroSeta{
+  position:absolute;
+  right:4px;
+  top:50%;
+  transform:translateY(-50%);
+  width:32px;
+  height:32px;
+  border:none;
+  border-radius:6px;
+  background:transparent;
+  color:var(--deep);
+  font-size:18px;
+  cursor:pointer;
+}
+.bairroLista{
+  position:absolute;
+  left:0;
+  right:0;
+  top:calc(100% + 4px);
+  max-height:240px;
+  overflow-y:auto;
+  margin:0;
+  padding:4px;
+  list-style:none;
+  background:#fff;
+  border:1px solid var(--muted);
+  border-radius:8px;
+  box-shadow:0 8px 20px rgba(0,0,0,.18);
+  z-index:5;
+}
+.bairroLista[hidden]{display:none}
+.bairroLista li{padding:10px;border-radius:6px;cursor:pointer}
+.bairroLista li:hover,.bairroLista li.ativo{background:var(--cream)}
+.bairroLista li.sel{font-weight:600;color:var(--deep)}
+.bairroLista .bairroVazio{color:#666;cursor:default}
+.bairroLista .bairroVazio:hover{background:transparent}
+
 /* BE SECRET ROOM */
 .secretBarra{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .secretBarra[hidden]{display:none}
@@ -537,7 +586,23 @@ select,textarea{
 
 <div id="areaBairroEntrega" style="display:none; margin-top:8px;">
 
-  <select id="bairroEntrega" onchange="atualizarTaxaBairro()">
+  <div class="bairroCombo" id="bairroCombo">
+    <input
+      type="text"
+      id="bairroBusca"
+      class="bairroBusca"
+      placeholder="Digite ou escolha seu bairro"
+      autocomplete="off"
+      role="combobox"
+      aria-expanded="false"
+      aria-controls="bairroLista"
+    >
+    <button type="button" id="bairroSeta" class="bairroSeta" aria-label="Ver todos os bairros">▾</button>
+    <ul id="bairroLista" class="bairroLista" role="listbox" hidden></ul>
+  </div>
+
+  <!-- guarda o bairro escolhido (o restante do sistema lê este campo) -->
+  <select id="bairroEntrega" onchange="atualizarTaxaBairro()" hidden>
     <option value="">Selecione seu bairro</option>
   </select>
 
@@ -1515,6 +1580,201 @@ window.carregarBairrosEntrega = function() {
         </option>
       `;
     });
+
+  sincronizarBairroCombo();
+}
+
+// ===== BUSCA DE BAIRRO: o cliente pode digitar ou escolher na lista =====
+let bairroItemAtivo = -1;
+let bairroFecharTimer = null;
+
+// A lista vem do <select> escondido, em ordem alfabética
+function opcoesBairroCombo() {
+  const select = document.getElementById("bairroEntrega");
+  if (!select) return [];
+
+  return [...select.options]
+    .filter(o => o.value)
+    .map(o => ({ valor: o.value, texto: o.textContent.trim() }))
+    .sort((a, b) => a.valor.localeCompare(b.valor, "pt-BR"));
+}
+
+function textoBairroSelecionado() {
+  const select = document.getElementById("bairroEntrega");
+  const opcao = select && select.selectedOptions[0];
+  return opcao && opcao.value ? opcao.textContent.trim() : "";
+}
+
+function fecharListaBairro() {
+  const lista = document.getElementById("bairroLista");
+  const campo = document.getElementById("bairroBusca");
+
+  if (lista) lista.hidden = true;
+  if (campo) campo.setAttribute("aria-expanded", "false");
+  bairroItemAtivo = -1;
+}
+
+function abrirListaBairro(filtro) {
+  const lista = document.getElementById("bairroLista");
+  const campo = document.getElementById("bairroBusca");
+  const select = document.getElementById("bairroEntrega");
+  if (!lista || !campo || !select) return;
+
+  const busca = normalizarNomeCusto(filtro);
+  const itens = opcoesBairroCombo()
+    .filter(o => !busca || normalizarNomeCusto(o.valor).includes(busca));
+
+  lista.innerHTML = "";
+
+  if (itens.length === 0) {
+    const vazio = document.createElement("li");
+    vazio.className = "bairroVazio";
+    vazio.textContent = "Nenhum bairro encontrado. Tente outro nome.";
+    lista.appendChild(vazio);
+  }
+
+  itens.forEach(o => {
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.dataset.valor = o.valor;
+    li.textContent = o.texto;
+    if (o.valor === select.value) li.classList.add("sel");
+    lista.appendChild(li);
+  });
+
+  bairroItemAtivo = -1;
+  lista.hidden = false;
+  campo.setAttribute("aria-expanded", "true");
+
+  const sel = lista.querySelector("li.sel");
+  lista.scrollTop = sel ? Math.max(0, sel.offsetTop - 40) : 0;
+
+  lista.scrollIntoView({ block: "nearest" });
+}
+
+function escolherBairroCombo(valor) {
+  const select = document.getElementById("bairroEntrega");
+  const campo = document.getElementById("bairroBusca");
+  if (!select || !campo) return;
+
+  select.value = valor;
+  campo.value = textoBairroSelecionado();
+  fecharListaBairro();
+  window.atualizarTaxaBairro();
+  campo.blur();
+}
+
+// Ao sair do campo: se sobrou um único bairro compatível, escolhe; senão limpa o texto
+function finalizarComboBairro() {
+  const select = document.getElementById("bairroEntrega");
+  const campo = document.getElementById("bairroBusca");
+  if (!select || !campo) return;
+
+  fecharListaBairro();
+
+  if (select.value) {
+    campo.value = textoBairroSelecionado();
+    return;
+  }
+
+  const busca = normalizarNomeCusto(campo.value);
+  const achados = busca
+    ? opcoesBairroCombo().filter(o => normalizarNomeCusto(o.valor).includes(busca))
+    : [];
+
+  if (achados.length === 1) escolherBairroCombo(achados[0].valor);
+  else campo.value = "";
+}
+
+function sincronizarBairroCombo() {
+  const campo = document.getElementById("bairroBusca");
+  if (campo) campo.value = textoBairroSelecionado();
+  fecharListaBairro();
+}
+
+window.limparBairroCombo = sincronizarBairroCombo;
+
+function iniciarComboBairro() {
+  const campo = document.getElementById("bairroBusca");
+  const seta = document.getElementById("bairroSeta");
+  const lista = document.getElementById("bairroLista");
+  const select = document.getElementById("bairroEntrega");
+  const combo = document.getElementById("bairroCombo");
+  if (!campo || !seta || !lista || !select || !combo) return;
+
+  const abrir = () =>
+    abrirListaBairro(campo.value === textoBairroSelecionado() ? "" : campo.value);
+
+  campo.addEventListener("focus", () => {
+    clearTimeout(bairroFecharTimer);
+    abrir();
+  });
+
+  campo.addEventListener("click", () => {
+    if (lista.hidden) abrir();
+  });
+
+  campo.addEventListener("input", () => {
+    // mexeu no texto: a escolha anterior deixa de valer
+    if (select.value) {
+      select.value = "";
+      window.atualizarTaxaBairro();
+    }
+    abrirListaBairro(campo.value);
+  });
+
+  campo.addEventListener("keydown", (e) => {
+    const itens = [...lista.querySelectorAll('li[role="option"]')];
+
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (lista.hidden) abrir();
+      const atuais = [...lista.querySelectorAll('li[role="option"]')];
+      if (!atuais.length) return;
+
+      bairroItemAtivo =
+        (bairroItemAtivo + (e.key === "ArrowDown" ? 1 : -1) + atuais.length) % atuais.length;
+
+      atuais.forEach((li, i) => li.classList.toggle("ativo", i === bairroItemAtivo));
+      atuais[bairroItemAtivo].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      if (lista.hidden) return;
+      e.preventDefault();
+
+      const alvo = itens[bairroItemAtivo] || (itens.length === 1 ? itens[0] : null);
+      if (alvo) escolherBairroCombo(alvo.dataset.valor);
+    } else if (e.key === "Escape") {
+      fecharListaBairro();
+    }
+  });
+
+  campo.addEventListener("blur", () => {
+    clearTimeout(bairroFecharTimer);
+    bairroFecharTimer = setTimeout(finalizarComboBairro, 250);
+  });
+
+  // desktop: clicar na lista não tira o foco do campo
+  lista.addEventListener("mousedown", e => e.preventDefault());
+  seta.addEventListener("mousedown", e => e.preventDefault());
+
+  lista.addEventListener("click", (e) => {
+    const li = e.target.closest('li[role="option"]');
+    if (li) escolherBairroCombo(li.dataset.valor);
+  });
+
+  // a seta mostra todos os bairros sem abrir o teclado
+  seta.addEventListener("click", () => {
+    if (!lista.hidden) {
+      fecharListaBairro();
+      return;
+    }
+    abrirListaBairro("");
+  });
+
+  // tocar fora fecha a lista
+  document.addEventListener("pointerdown", (e) => {
+    if (!combo.contains(e.target) && !lista.hidden) finalizarComboBairro();
+  });
 }
 
 window.atualizarTaxaBairro = function() {
@@ -2221,6 +2481,7 @@ window.limparCarrinho = async function() {
     const bairro = document.getElementById("bairroEntrega");
 
     if (bairro) bairro.selectedIndex = 0;
+    sincronizarBairroCombo();
 
     const areaBairro = document.getElementById("areaBairroEntrega");
 
@@ -2413,6 +2674,7 @@ window.finalizarPedido = async function () {
 
     const bairro = document.getElementById("bairroEntrega");
     if (bairro) bairro.selectedIndex = 0;
+    sincronizarBairroCombo();
 
     const area = document.getElementById("areaBairroEntrega");
     if (area) area.style.display = "none";
@@ -6573,6 +6835,8 @@ window.onload = async function () {
   registrarVisitaDoCatalogo();
 
   iniciarSecretRoomDoCliente();
+
+  iniciarComboBairro();
 };
 
 setInterval(() => {
