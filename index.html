@@ -42,7 +42,6 @@ header{
   justify-content:space-between;
   padding:14px 20px;
   border-bottom:1px solid var(--muted);
-  position:relative;
 }
 .logoArea{display:flex;align-items:center;gap:12px}
 .logo{width:42px;height:42px;border-radius:50%;object-fit:cover}
@@ -51,29 +50,6 @@ header{
   font-size:clamp(16px,4.2vw,22px);
   font-weight:700;
   letter-spacing:.04em;
-}
-
-.instaBtn{
-  position:absolute; /* rola junto com a página */
-  top:14px;
-  right:72px; /* logo à esquerda do carrinho */
-  width:46px;
-  height:46px;
-  border-radius:50%;
-  background:var(--deep);
-  color:#fff;
-  box-shadow:0 4px 12px rgba(0,0,0,.25);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  transition:transform .2s;
-}
-.instaBtn:hover{transform:scale(1.05)}
-.modo-painel .instaBtn{display:none}
-@media (max-width:360px){
-  header{padding-left:12px}
-  .logoArea{gap:8px}
-  .titulo{font-size:14px}
 }
 
 /* HERO */
@@ -184,6 +160,30 @@ header{
 .card .setaFoto.esq{left:6px}
 .card .setaFoto.dir{right:6px}
 
+/* BOTÃO DO INSTAGRAM: fica no cabeçalho, ao lado do carrinho, e rola junto com a página */
+.instagramLoja{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  align-self:flex-start;
+  height:46px;
+  padding:0 16px;
+  margin-right:50px;          /* deixa o espaço do carrinho, que é fixo no canto */
+  border:1.5px solid var(--deep);
+  border-radius:999px;
+  background:#fff;
+  color:var(--deep);
+  font-weight:600;
+  font-size:15px;
+  text-decoration:none;
+}
+.instagramLoja:hover{background:var(--deep);color:#fff}
+.instagramLoja[hidden]{display:none}
+@media (max-width:480px){
+  .instagramLoja{width:46px;padding:0;justify-content:center}
+  .instagramTexto{display:none}
+}
+
 /* MODO PAINEL (?painel): página leve para o computador da loja */
 .painelModoBarra{display:none}
 .modo-painel .painelModoBarra{
@@ -208,12 +208,14 @@ header{
   font-weight:600;
   cursor:pointer;
 }
+.modo-painel .instagramLoja,
 .modo-painel .hero,
 .modo-painel .destaques,
 .modo-painel .catalogoTopo,
 .modo-painel #produtosContainer,
 .modo-painel #mensagemSemProdutos,
 .modo-painel .cartBtn,
+.modo-painel #chamadaIndicacao,
 .modo-painel #btnTopo,
 .modo-painel #bannerAviso{display:none !important}
 
@@ -330,6 +332,9 @@ header{
 .destaques .grid{padding:12px 0 8px;margin:0;max-width:none}
 .card.realce{outline:3px solid var(--accent);outline-offset:2px}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
+
+#chamadaIndicacao[hidden],
+#botaoIndicarCarrinho[hidden]{display:none !important}
 
 /* BUSCA E FILTROS */
 .catalogoTopo{max-width:1100px;margin:0 auto;padding:16px 20px 0;scroll-margin-top:48px}
@@ -551,13 +556,15 @@ select,textarea{
     <b class="titulo">BÁRBARA EMILY</b>
   </div>
 
-  <!-- INSTAGRAM: troque SEU_PERFIL pelo usuário da loja -->
-  <a class="instaBtn" href="https://www.instagram.com/barbaraemilybe" target="_blank" rel="noopener" aria-label="Instagram da loja">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="5"/>
-      <circle cx="12" cy="12" r="4"/>
-      <circle cx="17.2" cy="6.8" r="1.2" fill="currentColor" stroke="none"/>
+  <a id="instagramLoja" class="instagramLoja" href="#" target="_blank" rel="noopener noreferrer"
+     aria-label="Instagram da loja" hidden>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+      <circle cx="12" cy="12" r="4"></circle>
+      <circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"></circle>
     </svg>
+    <span class="instagramTexto">Instagram</span>
   </a>
 
   <button class="cartBtn" onclick="toggleCarrinho()" aria-label="Abrir carrinho">
@@ -585,6 +592,7 @@ select,textarea{
     <h1 class="hero-brand" id="heroTitulo">Beleza com identidade.</h1>
     <p class="hero-tag" id="heroSubtitulo">Escolha seus produtos e finalize o pedido pelo carrinho.</p>
     <a class="hero-cta" id="heroBotao" href="#catalogoTopo">Ver produtos</a>
+    <button type="button" id="chamadaIndicacao" class="hero-cta" onclick="abrirIndicacao()" hidden style="margin-top:12px; border:none; cursor:pointer; font:inherit; font-weight:600;">Convidar</button>
   </div>
   <div class="hero-right">
     <img data-src="imagens/00/01.png" alt="" class="hero-image"
@@ -603,6 +611,7 @@ select,textarea{
   <h2 id="destaquesTitulo">Produtos em destaque</h2>
   <div class="grid" id="destaquesContainer"></div>
 </section>
+
 
 <!-- PRODUTOS AUTOMÁTICOS -->
 
@@ -715,7 +724,14 @@ select,textarea{
   <option value="Cartao">Cartão</option>
 </select>
 
+<div id="areaIndicacao">
+  <label for="codigoIndicacao" style="display:block; margin-top:8px;">Foi indicada? Digite o código</label>
+  <input type="text" id="codigoIndicacao" placeholder="Código de indicação (opcional)" maxlength="8" autocomplete="off" style="width:100%; margin-top:4px; padding:8px; border-radius:6px; border:1px solid #ccc;">
+  <button type="button" class="btn" id="botaoIndicarCarrinho" onclick="abrirIndicacao()" hidden>Convidar</button>
+</div>
+
 <div id="lista"></div>
+
 
 <button class="btn" onclick="limparCarrinho()">Limpar</button>
 
@@ -740,6 +756,18 @@ select,textarea{
 </div>
 
 
+
+<dialog id="modalIndicacao" style="width:min(92vw,420px); border:none; border-radius:14px; padding:20px;">
+  <h3 style="margin-top:0; color:var(--deep);">🎁 Indique e ganhe</h3>
+  <p id="regraIndicacao" style="white-space:pre-line;"></p>
+  <div id="formIndicacao">
+    <input type="text" id="indNome" placeholder="Seu nome completo" maxlength="60" style="width:100%; padding:10px;">
+    <input type="tel" id="indContato" placeholder="Seu WhatsApp com DDD" maxlength="20" style="width:100%; padding:10px; margin-top:8px;">
+    <button type="button" id="indGerar" class="btn" onclick="gerarIndicacaoCliente()">Gerar meu código</button>
+  </div>
+  <div id="meusCodigos"></div>
+  <button type="button" class="btn" onclick="document.getElementById('modalIndicacao').close()">Fechar</button>
+</dialog>
 
 <!-- MODAL -->
 
@@ -819,6 +847,8 @@ let configLoja = {
     corFundo: "#FFD700",
     corTexto: "#000000"
   },
+
+  instagram: "",
 
   secretRoom: {
     ativo: false,
@@ -1479,6 +1509,34 @@ function irParaProduto(id) {
   setTimeout(() => alvo.classList.remove("realce"), 2000);
 }
 
+// Aceita @usuario, usuario ou o endereço completo. Devolve "" (vazio), o link ou null (inválido).
+function normalizarLinkInstagram(texto) {
+  let t = String(texto || "").trim();
+  if (!t) return "";
+
+  if (/^https?:\/\//i.test(t) || /^(www\.)?instagram\.com\//i.test(t)) {
+    if (!/^https?:\/\//i.test(t)) t = "https://" + t;
+    t = t.replace(/^http:\/\//i, "https://");
+
+    return /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._\/?=&%-]+/i.test(t) ? t : null;
+  }
+
+  const usuario = t.replace(/^@/, "").replace(/\/+$/, "");
+  return /^[A-Za-z0-9._]{1,30}$/.test(usuario) ? `https://www.instagram.com/${usuario}/` : null;
+}
+
+// Mostra o botão só se houver um link válido do Instagram nas configurações
+function atualizarLinkInstagram() {
+  const link = document.getElementById("instagramLoja");
+  if (!link) return;
+
+  const url = String(configLoja.instagram || "");
+  const valido = /^https:\/\/(www\.)?instagram\.com\//i.test(url);
+
+  link.hidden = !valido;
+  if (valido) link.href = url;
+}
+
 function atualizarHeroLoja() {
   if (MODO_PAINEL) return;
 
@@ -1619,6 +1677,7 @@ function atualizarBannerAviso() {
   atualizarHeroLoja();
   renderDestaques();
   sincronizarSecretRoom();
+  atualizarLinkInstagram();
 
   const banner = document.getElementById("bannerAviso");
 
@@ -2084,6 +2143,36 @@ window.atualizarFormasPagamento = function () {
   atualizarCarrinho();
 };
 
+// Código digitado no carrinho e o desconto dele
+let codigoAplicado = { id: "", pct: 0 };
+
+function pctDoCodigo(dados) {
+  const c = configLoja.indicacao || {};
+  // o desconto geral só vale para códigos criados depois que ele foi definido
+  const naPromocao = c.descontoDesde && dados?.criadoEm?.toMillis() >= c.descontoDesde;
+  const pct = Number(dados?.desconto ?? (naPromocao ? c.desconto : 0));
+  return Math.min(100, Math.max(0, pct || 0));
+}
+
+function pctAtual() {
+  const campo = document.getElementById("codigoIndicacao");
+  return campo && codigoAplicado.id === normalizarCodigoSecret(campo.value) ? codigoAplicado.pct : 0;
+}
+
+async function conferirDescontoCodigo() {
+  const id = normalizarCodigoSecret(document.getElementById("codigoIndicacao").value);
+  codigoAplicado = { id: "", pct: 0 };
+  if (id.length === 6) {
+    try {
+      const snap = await getDoc(doc(db, "Indicacoes", id));
+      if (snap.exists()) codigoAplicado = { id, pct: pctDoCodigo(snap.data()) };
+    } catch (erro) {
+      console.error(erro);
+    }
+  }
+  atualizarCarrinho();
+}
+
 function atualizarCarrinho() {
   let lista = document.getElementById("lista");
   let pagamentoSelect = document.getElementById("pagamento");
@@ -2152,6 +2241,10 @@ if (pagamento === "PIX" && subtotalElegivelPix >= minimoPix) {
   desconto = subtotalElegivelPix * (descontoPix / 100);
 }
 
+  const pctCodigo = pctAtual();
+  const usaCodigo = subtotalElegivelPix * (pctCodigo / 100) > desconto;
+  if (usaCodigo) desconto = subtotalElegivelPix * (pctCodigo / 100);
+
   let total = subtotal + taxa - desconto;
 
   htmlLista += `
@@ -2170,7 +2263,7 @@ if (pagamento === "PIX" && subtotalElegivelPix >= minimoPix) {
       ${
         desconto > 0
           ? `<div style="color:green; font-weight:bold;">
-              Desconto PIX (${descontoPix}%): - R$ ${desconto.toFixed(2)}
+              ${usaCodigo ? `Desconto do código (${pctCodigo}%)` : `Desconto PIX (${descontoPix}%)`}: - R$ ${desconto.toFixed(2)}
             </div>`
           : ""
       }
@@ -2572,6 +2665,7 @@ window.limparCarrinho = async function() {
     document.getElementById("nomeCliente").value = "";
     document.getElementById("contatoCliente").value = "";
     document.getElementById("observacoesPedido").value = "";
+    document.getElementById("codigoIndicacao").value = "";
 
     const bairro = document.getElementById("bairroEntrega");
 
@@ -2658,6 +2752,29 @@ window.finalizarPedido = async function () {
     taxa = Number(configLoja.taxasEntrega?.[bairro] || 0);
   }
 
+  let codigoIndicacao = "";
+
+  codigoIndicacao = normalizarCodigoSecret(document.getElementById("codigoIndicacao").value);
+
+  if (codigoIndicacao) {
+    try {
+      const snap = await getDoc(doc(db, "Indicacoes", codigoIndicacao));
+      if (!snap.exists()) {
+        alert("Código de indicação não encontrado. Confira ou apague o campo.");
+        return;
+      }
+      codigoAplicado = { id: codigoIndicacao, pct: pctDoCodigo(snap.data()) };
+      if (snap.data().contato === foneIndicacao(contatoCliente)) {
+        alert("Você não pode usar o seu próprio código de indicação.");
+        return;
+      }
+    } catch (erro) {
+      console.error(erro);
+      alert("Não foi possível conferir o código de indicação. Tente de novo ou apague o campo.");
+      return;
+    }
+  }
+
   let subtotal = 0;
   let subtotalElegivelPix = 0;
 
@@ -2674,6 +2791,10 @@ window.finalizarPedido = async function () {
   }
 
   texto += `Pagamento: ${pagamento}\n\n`;
+
+  if (codigoIndicacao) {
+    texto += `🎁 Código de indicação: ${codigoIndicacao}\n\n`;
+  }
 
   if (observacoes) {
     texto += `Obs: ${observacoes}\n\n`;
@@ -2713,13 +2834,17 @@ window.finalizarPedido = async function () {
       (Number(configLoja.descontoPix || 0) / 100);
   }
 
+  const pctCodigo = codigoIndicacao ? pctAtual() : 0;
+  const usaCodigo = subtotalElegivelPix * (pctCodigo / 100) > desconto;
+  if (usaCodigo) desconto = subtotalElegivelPix * (pctCodigo / 100);
+
   const total = subtotal + taxa - desconto;
 
   texto += "━━━━━━━━━━━━━━━━━━━━\n";
   texto += `💰 Subtotal: R$ ${subtotal.toFixed(2)}\n`;
 
   if (desconto > 0) {
-    texto += `🏷️ Desconto PIX: -R$ ${desconto.toFixed(2)}\n`;
+    texto += `🏷️ ${usaCodigo ? `Desconto do código (${pctCodigo}%)` : "Desconto PIX"}: -R$ ${desconto.toFixed(2)}\n`;
   }
 
   if (taxa > 0) {
@@ -2743,7 +2868,8 @@ window.finalizarPedido = async function () {
         nomeCliente,
         contatoCliente,
         observacoes,
-        enderecoEntrega
+        enderecoEntrega,
+        codigoIndicacao
       );
 
     const cabecalho =
@@ -2764,6 +2890,7 @@ window.finalizarPedido = async function () {
     document.getElementById("nomeCliente").value = "";
     document.getElementById("contatoCliente").value = "";
     document.getElementById("observacoesPedido").value = "";
+    document.getElementById("codigoIndicacao").value = "";
     document.getElementById("pagamento").selectedIndex = 0;
     document.getElementById("entrega").selectedIndex = 0;
 
@@ -2835,7 +2962,8 @@ async function salvarPedidoFirebaseComDesconto(
       nomeCliente,
       contatoCliente,
       observacoes,
-      enderecoEntrega
+      enderecoEntrega,
+      codigoIndicacao = ""
     )
   { 
     
@@ -2856,6 +2984,7 @@ async function salvarPedidoFirebaseComDesconto(
       observacoes,
       enderecoEntrega,
       itens,
+      codigoIndicacao,
       pagamento,
       formaPagamento: pagamento,
       entrega: entregaTexto,
@@ -3486,6 +3615,7 @@ window.abrirAdmin = function () {
       <button onclick="mostrarSecaoAdmin('produtos')">Produtos</button>
       <button onclick="mostrarSecaoAdmin('pedidos')">Pedidos</button>
       <button onclick="mostrarSecaoAdmin('secret')">🔒 Secret Room</button>
+      <button onclick="mostrarSecaoAdmin('indicacao')">🎁 Indicações</button>
     </div>
 
     <div id="adminConteudoPrincipal" style="
@@ -3523,6 +3653,8 @@ window.mostrarSecaoAdmin = function (secao) {
     window.renderSecaoPedidosAdmin();
   } else if (secao === "secret") {
     window.renderSecaoSecretAdmin();
+  } else if (secao === "indicacao") {
+    window.renderSecaoIndicacaoAdmin();
   }
 
   // trocar de aba sempre começa no topo
@@ -3625,6 +3757,21 @@ window.renderDashboardAdmin = function () {
 
       <hr style="margin:18px 0;">
 
+      <h4 style="margin:0 0 8px;">📸 Instagram da loja</h4>
+
+      <label style="display:block; margin-top:10px;">
+        Link ou @ do Instagram:
+        <input type="text" id="instagramAdmin" maxlength="120" autocomplete="off"
+               placeholder="@sualoja ou https://www.instagram.com/sualoja"
+               style="width:100%; margin-top:6px;">
+      </label>
+
+      <p style="font-size:13px; color:#666; margin:6px 0 0;">
+        Deixe vazio para esconder o botão.
+      </p>
+
+      <hr style="margin:18px 0;">
+
       <h4 style="margin:0 0 8px;">🔒 BE SECRET ROOM</h4>
 
       <label style="display:block;margin-top:10px;">
@@ -3633,7 +3780,7 @@ window.renderDashboardAdmin = function () {
       </label>
 
       <label style="display:block; margin-top:10px;">
-        Código geral (opcional) — qualquer pessoa que souber o código entra. Para controlar quem entra, use os códigos individuais na aba "🔒 Secret Room":
+        Código geral "🔒 Secret Room":
         <input type="text" id="secretCodigoAdmin" maxlength="30" autocomplete="off"
                placeholder="mínimo 4 caracteres, sem espaços" style="width:100%; margin-top:6px;">
       </label>
@@ -3759,6 +3906,8 @@ window.renderDashboardAdmin = function () {
   document.getElementById("destaquesTituloAdmin").value =
     configLoja.destaquesProdutos?.titulo ?? "Produtos em destaque";
 
+  document.getElementById("instagramAdmin").value = configLoja.instagram || "";
+
   document.getElementById("secretAtivoAdmin").checked =
     configLoja.secretRoom?.ativo === true;
   document.getElementById("secretCodigoStatusAdmin").textContent =
@@ -3858,6 +4007,13 @@ window.salvarConfigLoja = async function () {
       return;
     }
 
+    const instagramUrl = normalizarLinkInstagram(document.getElementById("instagramAdmin")?.value);
+
+    if (instagramUrl === null) {
+      alert("Não entendi o link do Instagram. Use @usuario ou o endereço completo, por exemplo https://www.instagram.com/usuario");
+      return;
+    }
+
     const secretAtivo = document.getElementById("secretAtivoAdmin").checked;
     const secretCodigoNovo = document.getElementById("secretCodigoAdmin").value.trim();
     let secretHash = configLoja.secretRoom?.codigoHash || "";
@@ -3908,6 +4064,8 @@ window.salvarConfigLoja = async function () {
       pulsar: document.getElementById("bannerPulsar").checked
     };
 
+    configLoja.instagram = instagramUrl;
+
     configLoja.secretRoom = { ativo: secretAtivo, codigoHash: secretHash };
 
     configLoja.destaquesProdutos = {
@@ -3950,6 +4108,7 @@ window.salvarConfigLoja = async function () {
 
     document.getElementById("secretCodigoAdmin").value = "";
     document.getElementById("secretRemoverGeralAdmin").checked = false;
+    document.getElementById("instagramAdmin").value = instagramUrl;
     document.getElementById("secretCodigoStatusAdmin").textContent =
       secretHash
         ? "Código geral definido ✔ (por segurança ele não é exibido; digite um novo para trocar)."
@@ -6930,6 +7089,254 @@ window.fecharAdmin = function () {
   }
 };
 
+// ===== INDICAÇÃO =====
+const PESSOAS_INDICACAO = 3;
+let gruposIndicacaoAdmin = [];
+
+function foneIndicacao(texto) {
+  let n = String(texto || "").replace(/\D/g, "");
+  if (n.length > 11 && n.startsWith("55")) n = n.slice(2);
+  return n;
+}
+
+function regraIndicacao() {
+  const c = configLoja.indicacao || {};
+  return c.frase || `Indique ${PESSOAS_INDICACAO} pessoas. Quando as ${PESSOAS_INDICACAO} comprarem pelo menos R$ ${Number(c.minimo || 0).toFixed(2)} (sem a entrega) usando seus códigos, você ganha: ${c.brinde || "um brinde"}.`;
+}
+
+async function criarCodigosIndicacao(nome, contato, origem, quantidade = 1) {
+  const grupo = gerarTextoAleatorio(8);
+  const codigos = [];
+  while (codigos.length < quantidade) {
+    const id = gerarTextoAleatorio(6);
+    if (codigos.includes(id) || (await getDoc(doc(db, "Indicacoes", id))).exists()) continue;
+    await setDoc(doc(db, "Indicacoes", id), {
+      nome, contato, grupo, origem, brindeEntregue: false, criadoEm: serverTimestamp()
+    });
+    codigos.push(id);
+  }
+  return codigos;
+}
+
+function mostrarMeusCodigos(codigos) {
+  const area = document.getElementById("meusCodigos");
+  document.getElementById("formIndicacao").hidden = codigos.length > 0;
+  area.innerHTML = "";
+  codigos.forEach(codigo => {
+    const link = `${location.origin}${location.pathname}?ind=${codigo}`;
+    const msg = `Comprei na Bárbara Emily e lembrei de você! Use meu código ${codigo} na sua compra: ${link}`;
+    const p = document.createElement("p");
+    p.innerHTML = `Seu código: <b>${escaparHtmlPainel(codigo)}</b> · <a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Enviar no WhatsApp</a>`;
+    area.appendChild(p);
+  });
+}
+
+window.abrirIndicacao = function () {
+  document.getElementById("regraIndicacao").textContent = regraIndicacao();
+  mostrarMeusCodigos([]); // sempre abre pronto para gerar um código novo
+  document.getElementById("modalIndicacao").showModal();
+};
+
+window.gerarIndicacaoCliente = async function () {
+  const nome = document.getElementById("indNome").value.trim();
+  const contato = foneIndicacao(document.getElementById("indContato").value);
+  if (!nome || contato.length < 10) return alert("Informe seu nome e WhatsApp com DDD.");
+
+  const botao = document.getElementById("indGerar");
+  botao.disabled = true;
+  try {
+    const codigos = await criarCodigosIndicacao(nome, contato, "cliente");
+    mostrarMeusCodigos(codigos);
+  } catch (erro) {
+    console.error(erro);
+    alert("Não foi possível gerar os códigos agora. Tente novamente.");
+  }
+  botao.disabled = false;
+};
+
+function iniciarIndicacao() {
+  const ativo = configLoja.indicacao?.ativo === true;
+  document.getElementById("botaoIndicarCarrinho").hidden = !ativo;
+  document.getElementById("chamadaIndicacao").hidden = !ativo;
+  const recebido = new URLSearchParams(location.search).get("ind");
+  const campo = document.getElementById("codigoIndicacao");
+  campo.oninput = conferirDescontoCodigo;
+  if (recebido) campo.value = normalizarCodigoSecret(recebido);
+  if (campo.value) conferirDescontoCodigo();
+}
+
+window.renderSecaoIndicacaoAdmin = async function () {
+  const box = document.getElementById("adminConteudoPrincipal");
+  box.innerHTML = "<p>Carregando...</p>";
+  let codigos, pedidos;
+  try {
+    const [a, b] = await Promise.all([getDocs(collection(db, "Indicacoes")), getDocs(collection(db, "Pedidos"))]);
+    codigos = a.docs.map(d => ({ id: d.id, ...d.data() }));
+    pedidos = b.docs.map(d => d.data()).filter(p => p.codigoIndicacao && p.status !== "cancelado");
+  } catch (erro) {
+    console.error(erro);
+    box.innerHTML = "<p>Não foi possível carregar. Confira as regras do Firebase para a coleção Indicacoes.</p>";
+    return;
+  }
+  if (window.abaAdminAtual !== "indicacao") return;
+
+  const grupos = {};
+  codigos.sort((x, y) => (y.criadoEm?.seconds || 0) - (x.criadoEm?.seconds || 0))
+    .forEach(c => (grupos[c.contato] ||= []).push(c));
+  gruposIndicacaoAdmin = Object.values(grupos);
+
+  const c = configLoja.indicacao || {};
+  const minimo = Number(c.minimo || 0);
+  const esc = escaparHtmlPainel;
+
+  const cartoes = gruposIndicacaoAdmin.map((grupo, i) => {
+    const dono = grupo[0];
+    const contadas = new Set();
+    const paraEntregar = [];
+    let usados = 0;
+    const linhas = grupo.map((cod, j) => {
+      const usos = pedidos.filter(p => p.codigoIndicacao === cod.id && foneIndicacao(p.contatoCliente) !== dono.contato);
+      const valido = usos.find(p => p.status === "concluido" &&
+        Number(p.subtotal || 0) - Number(p.desconto || 0) >= minimo &&
+        (cod.brindeEntregue || !contadas.has(foneIndicacao(p.contatoCliente))));
+      if (valido) usados++;
+      if (valido && !cod.brindeEntregue) {
+        contadas.add(foneIndicacao(valido.contatoCliente));
+        paraEntregar.push(cod.id);
+      }
+      const p = valido || usos[0];
+      let situacao = "ainda não usado", estilo = "";
+      if (p) {
+        const conta = valido && !cod.brindeEntregue;
+        estilo = conta ? "color:#166534; background:#dcfce7;" : "opacity:.5;";
+        situacao = `${esc(p.nomeCliente)} · ${esc(p.codigoPedido || "")} · ${cod.brindeEntregue ? "🎁 já virou brinde" : conta ? "✅ conta" : p.status !== "concluido" ? "⏳ pedido não concluído" : "❌ não conta (valor baixo ou pessoa repetida)"}`;
+      }
+      return `<li style="padding:4px 8px; border-radius:6px; ${estilo}"><b>${esc(cod.id)}</b>: ${situacao} · ${pctDoCodigo(cod)}% de desconto <button onclick="descontoCodigoIndicacao(${i}, ${j})">Desconto %</button> <button onclick="apagarCodigoIndicacao(${i}, ${j})">Apagar código</button></li>`;
+    }).join("");
+
+    const liberado = contadas.size >= PESSOAS_INDICACAO;
+    dono.paraEntregar = paraEntregar.slice(0, PESSOAS_INDICACAO);
+    const acao = liberado ? `<button onclick="entregarBrindeIndicacao(${i})">🎁 Marcar brinde como entregue</button>` : "";
+
+    return `<details class="cartaoIndicacao" style="border:1px solid #ddd; border-radius:10px; padding:12px; margin-top:10px;">
+      <summary style="cursor:pointer;"><b>${esc(dono.nome)}</b> · ${esc(dono.contato)} · ${usados}/${grupo.length} ${liberado ? "· <b style='color:#16a34a;'>BRINDE LIBERADO</b>" : ""}</summary>
+      <ul style="list-style:none; padding:0;">${linhas}</ul>${acao}
+      <button onclick="apagarIndicacao(${i})">Apagar tudo</button></details>`;
+  }).join("");
+
+  box.innerHTML = `
+    <h2 style="margin-top:0;">🎁 Indicações</h2>
+    <p><label><input type="checkbox" id="indAtivo" ${c.ativo ? "checked" : ""}> Indicação ativa na loja</label></p>
+    <p><label for="indFrase">Texto que a cliente vê ao clicar em Indicar</label><br>
+       <textarea id="indFrase" rows="3" maxlength="500" style="width:100%; padding:8px;">${esc(regraIndicacao())}</textarea></p>
+    <p>Compra mínima (R$): <input type="number" id="indMinimo" min="0" value="${minimo}">
+       Desconto para códigos novos (%): <input type="number" id="indDesconto" min="0" max="100" value="${Number(c.desconto || 0)}" style="width:70px;">
+       <button onclick="salvarIndicacaoConfig()">Salvar</button></p>
+    <hr>
+    <p><input id="indAdminNome" placeholder="Nome da cliente" maxlength="60">
+       <input id="indAdminContato" placeholder="WhatsApp com DDD">
+       <label>Qtd. de códigos <input type="number" id="indAdminQtd" value="1" min="1" max="50" style="width:70px;"></label>
+       <label>Desconto (%) <input type="number" id="indAdminDesc" min="0" max="100" placeholder="padrão" style="width:80px;"></label>
+       <button onclick="gerarIndicacaoAdmin()">➕ Gerar código(s)</button></p>
+    <input placeholder="Buscar por nome, contato ou código" style="width:100%; padding:8px;"
+      oninput="document.querySelectorAll('.cartaoIndicacao').forEach(el => el.hidden = !el.textContent.toLowerCase().includes(this.value.toLowerCase()))">
+    ${cartoes || "<p>Nenhuma indicação ainda.</p>"}`;
+};
+
+window.salvarIndicacaoConfig = async function () {
+  const indicacao = {
+    ativo: document.getElementById("indAtivo").checked,
+    minimo: Number(document.getElementById("indMinimo").value) || 0,
+    frase: document.getElementById("indFrase").value.trim(),
+    desconto: Math.min(100, Math.max(0, Number(document.getElementById("indDesconto").value) || 0))
+  };
+  const anterior = configLoja.indicacao || {};
+  indicacao.descontoDesde = indicacao.desconto === Number(anterior.desconto || 0) && anterior.descontoDesde
+    ? anterior.descontoDesde : Date.now();
+  if (indicacao.ativo && indicacao.minimo <= 0) return alert("Informe o valor mínimo da compra.");
+  try {
+    await setDoc(doc(db, "Configuracoes", "Loja"), { indicacao }, { merge: true });
+    configLoja.indicacao = indicacao;
+    iniciarIndicacao();
+    alert("Salvo!");
+  } catch (erro) {
+    console.error(erro);
+    alert("Erro ao salvar.");
+  }
+};
+
+window.gerarIndicacaoAdmin = async function () {
+  const nome = document.getElementById("indAdminNome").value.trim();
+  const contato = foneIndicacao(document.getElementById("indAdminContato").value);
+  if (!nome || contato.length < 10) return alert("Informe o nome e o WhatsApp com DDD.");
+  const qtd = Math.floor(Number(document.getElementById("indAdminQtd").value));
+  if (!(qtd >= 1 && qtd <= 50)) return alert("Escolha de 1 a 50 códigos.");
+  try {
+    const novos = await criarCodigosIndicacao(nome, contato, "admin", qtd);
+    const desc = document.getElementById("indAdminDesc").value;
+    if (desc !== "") await Promise.all(novos.map(id => salvarDescontoCodigo(id, desc)));
+  } catch (erro) {
+    console.error(erro);
+    alert("Erro ao gerar códigos.");
+  }
+  window.renderSecaoIndicacaoAdmin();
+};
+
+async function mudarGrupoIndicacao(i, acao) {
+  try {
+    await Promise.all(gruposIndicacaoAdmin[i].map(c => acao(doc(db, "Indicacoes", c.id))));
+  } catch (erro) {
+    console.error(erro);
+    alert("Não foi possível atualizar.");
+  }
+  window.renderSecaoIndicacaoAdmin();
+}
+
+window.entregarBrindeIndicacao = async i => {
+  try {
+    await Promise.all(gruposIndicacaoAdmin[i][0].paraEntregar.map(id =>
+      updateDoc(doc(db, "Indicacoes", id), { brindeEntregue: true })));
+  } catch (erro) {
+    console.error(erro);
+    alert("Não foi possível atualizar.");
+  }
+  window.renderSecaoIndicacaoAdmin();
+};
+
+function salvarDescontoCodigo(id, valor) {
+  const desconto = Math.min(100, Math.max(0, Number(String(valor).replace(",", ".")) || 0));
+  return updateDoc(doc(db, "Indicacoes", id), { desconto });
+}
+
+window.descontoCodigoIndicacao = async (i, j) => {
+  const cod = gruposIndicacaoAdmin[i][j];
+  const valor = prompt(`Desconto do código ${cod.id} em % (0 = sem desconto):`, pctDoCodigo(cod));
+  if (valor === null || valor.trim() === "") return;
+  try {
+    await salvarDescontoCodigo(cod.id, valor);
+  } catch (erro) {
+    console.error(erro);
+    alert("Não foi possível salvar o desconto.");
+  }
+  window.renderSecaoIndicacaoAdmin();
+};
+
+window.apagarCodigoIndicacao = async (i, j) => {
+  const codigo = gruposIndicacaoAdmin[i][j].id;
+  if (!confirm(`Apagar somente o código ${codigo}? Se já foi usado, ele deixa de contar.`)) return;
+  try {
+    await deleteDoc(doc(db, "Indicacoes", codigo));
+  } catch (erro) {
+    console.error(erro);
+    alert("Não foi possível apagar.");
+  }
+  window.renderSecaoIndicacaoAdmin();
+};
+
+window.apagarIndicacao = i => {
+  if (confirm("Apagar TODOS os códigos desta cliente?")) mudarGrupoIndicacao(i, ref => deleteDoc(ref));
+};
+
 window.onload = async function () {
 
   await carregarConfigLoja();
@@ -6947,6 +7354,8 @@ window.onload = async function () {
   registrarVisitaDoCatalogo();
 
   iniciarSecretRoomDoCliente();
+
+  iniciarIndicacao();
 
   iniciarComboBairro();
 
